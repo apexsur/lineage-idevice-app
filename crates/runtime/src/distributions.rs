@@ -91,7 +91,8 @@ pub fn parse(text: &str) -> Result<Vec<Distribution>> {
             continue;
         }
         let unavailable = unavailable(row, &name).ok_or_else(|| format(&format!("{id}'s architectures is not a list of names")))?;
-        out.push(Distribution { system: System { id, name, channels, formerly, unavailable }, repository, tags, wordmark: text("wordmark").map(|w| w.trim().to_owned()) });
+        let boards = row.get("boards").and_then(toml::Value::as_array).map(|a| a.iter().filter_map(|b| b.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+        out.push(Distribution { system: System { id, name, channels, formerly, unavailable, boards }, repository, tags, wordmark: text("wordmark").map(|w| w.trim().to_owned()) });
     }
     // Every id, current or former, names one system.
     let mut seen = std::collections::HashSet::new();
@@ -129,11 +130,32 @@ fn plain_id(id: &str) -> bool {
     !id.is_empty() && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// The list from the chosen Orchard's build.
+/// Tuxidroid's list of Android ports, and the copy built in.
+const LIST: &str = "https://raw.githubusercontent.com/vgs499p/tuxidroid/main/systems.toml";
+pub(crate) const BUILT_IN: &str = include_str!("../systems.toml");
+
+/// Tuxidroid's list.
 pub fn fetch(executor: &crate::exec::Executor) -> Result<Vec<Distribution>> {
-    let path = executor.orchard_file("distributions.toml").map_err(|e| e.context("orchard's list of systems"))?;
-    let text = std::fs::read_to_string(&path).map_err(|e| Error::from(e).context(path.display()))?;
-    parse(&text)
+    let _ = executor;
+    // Development: a list of one's own.
+    if let Some(path) = std::env::var_os("TUXIDROID_SYSTEMS") {
+        let path = std::path::PathBuf::from(path);
+        return parse(&std::fs::read_to_string(&path).map_err(|e| Error::from(e).context(path.display()))?);
+    }
+    // The newest list, so a new port reaches every app without a new app; the one this app was
+    // built with where it can't be read.
+    let newest = || -> Result<Vec<Distribution>> {
+        let mut http = Http::probe(LIST, TIMEOUT)?;
+        let size = http.size() as usize;
+        if size > 1 << 20 {
+            return Err(Error::new(Code::Format, "the list of systems is larger than expected"));
+        }
+        parse(&String::from_utf8(http.fetch(0, size)?).map_err(|_| Error::new(Code::Format, "the list of systems is not UTF-8"))?)
+    };
+    newest().or_else(|e| {
+        orchard_cache::note!("systems: the newest list can't be read ({e}); this app's own is used");
+        parse(BUILT_IN)
+    })
 }
 
 /// The index of a system's channel, as the executor keeps it until the
@@ -174,6 +196,10 @@ pub fn resolve(index: &str) -> Result<String> {
         Some((repository, tags)) => (repository, Some(tags)),
         None => (repository, None),
     };
+    // Development: a folder made by Tuxidroid's tools/make-image.py.
+    if repository.starts_with("file://") {
+        return Ok(format!("{repository}/index.toml"));
+    }
     let releases = format!("https://github.com/{repository}/releases");
     if let Some(tags) = tags {
         if Channel::parse(channel).is_some_and(|c| c.is_newest()) {
@@ -229,6 +255,15 @@ name = "Minimal Alpine"
 repository = "OrchardLinux/alpine"
 channels = [{ name = "stable", orchard = "latest" }]
 "#;
+
+    #[test]
+    fn the_built_in_list_offers_each_image_to_its_own_device_only() {
+        let list = parse(BUILT_IN).unwrap();
+        assert!(list.iter().all(|d| plain_id(&d.system.id) && !d.system.boards.is_empty() && !d.system.for_every_board()));
+        let n41 = find(&list, "lineage-n41").unwrap();
+        assert!(n41.system.has_board("n41") && !n41.system.has_board("n42"));
+        assert_eq!(resolve("system:file:///x/image#stable").unwrap(), "file:///x/image/index.toml");
+    }
 
     #[test]
     fn a_system_for_one_architecture_says_why_not_the_other() {

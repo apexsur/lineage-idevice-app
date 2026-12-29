@@ -439,7 +439,7 @@ pub fn snapshot_failure(layout: &Layout, offer: SnapshotOffer, reason: &str) -> 
 /// 8.21's title and text (the app): what erasing iPadOS means. The
 /// terminal (T.16) says the same with its own command for later starts.
 pub fn whole_ipad_confirm(layout: &Layout) -> (&'static str, String) {
-    (for_device("Use the whole iPad?"), whole_ipad_body(layout, "Orchard Launcher"))
+    (for_device("Use the whole iPad?"), whole_ipad_body(layout, "Tuxidroid Launcher"))
 }
 
 /// What erasing iPadOS means, with how later starts go (`launcher`: Orchard
@@ -776,6 +776,17 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+/// Whether the system to install takes a user and a password here.
+static ASK_ACCOUNT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn asks_account() -> bool {
+    ASK_ACCOUNT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_asks_account(ask: bool) {
+    ASK_ACCOUNT.store(ask, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Account {
     pub username: String,
@@ -807,13 +818,15 @@ impl std::fmt::Debug for Account {
 }
 
 impl Account {
-    /// Ready to install: the PIN counts only where the release asks for one.
+    /// Ready to install: the PIN counts only where the release asks for one. Android asks its
+    /// owner everything on the device itself.
     pub fn valid(&self) -> bool {
-        !self.username.is_empty()
-            && self.username.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
-            && self.password.chars().count() >= 8
-            && self.password == self.password_again
-            && (!self.pin_asked || (self.pin.len() == 6 && self.pin.chars().all(|c| c.is_ascii_digit()) && self.pin == self.pin_again))
+        !asks_account()
+            || (!self.username.is_empty()
+                && self.username.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+                && self.password.chars().count() >= 8
+                && self.password == self.password_again
+                && (!self.pin_asked || (self.pin.len() == 6 && self.pin.chars().all(|c| c.is_ascii_digit()) && self.pin == self.pin_again)))
     }
 }
 
@@ -986,7 +999,7 @@ impl Usbmuxd {
     pub fn text(&self) -> (&'static str, String) {
         let title = if self.installed { "usbmuxd isn't running" } else { "usbmuxd isn't installed" };
         let body = format!(
-            "Orchard reaches your iPad through usbmuxd while it runs iPadOS.{}",
+            "Tuxidroid reaches your iPad through usbmuxd while it runs iPadOS.{}",
             match &self.command {
                 Some(command) => format!(" Run this in a terminal: {command}"),
                 None => " Install the usbmuxd package for this computer.".to_owned(),
@@ -1548,7 +1561,10 @@ impl Unavailable {
     }
 }
 
-/// A system the app offers (orchard's list).
+/// Why a system whose `boards` leave a device out can't be installed on it.
+pub const NO_PORT: &str = "There is no Android port for this device yet. github.com/vgs499p/tuxidroid says how to make one.";
+
+/// A system the app offers (Tuxidroid's list).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct System {
     pub id: String,
@@ -1560,6 +1576,8 @@ pub struct System {
     pub formerly: Vec<String>,
     /// The architectures it has no version for, each with its reason.
     pub unavailable: Unavailable,
+    /// The boards it is for; empty: every board of its architectures.
+    pub boards: Vec<String>,
 }
 
 /// One of a system's channels, and the orchard its devices get and keep
@@ -1574,7 +1592,22 @@ impl System {
     /// Why it can't be installed on `device`, if it can't: its line for the
     /// device's architecture.
     pub fn unavailable_on(&self, device: &Device) -> Option<&str> {
-        self.unavailable.why(device.arm)
+        self.unavailable.why(device.arm).or_else(|| (!self.has_board(&device.board)).then_some(NO_PORT))
+    }
+
+    /// Whether there is a version for `board`, as far as `boards` says.
+    pub fn has_board(&self, board: &str) -> bool {
+        self.boards.is_empty() || self.boards.iter().any(|b| b == board)
+    }
+
+    /// The short tag a list shows where it isn't available on `device`.
+    pub fn tag_on(&self, device: &Device) -> Option<&'static str> {
+        self.unavailable.tag(device.arm).or_else(|| (!self.has_board(&device.board)).then_some("no port yet"))
+    }
+
+    /// Whether every board can have it: nothing depends on which one is connected.
+    pub fn for_every_board(&self) -> bool {
+        self.unavailable.none() && self.boards.is_empty()
     }
 
     /// Whether `id` names it: its id, or one it had before.
@@ -1612,7 +1645,7 @@ pub struct Chosen {
 pub fn app_name(app: App) -> &'static str {
     match app {
         App::Installer => "The installer",
-        App::Launcher => "Orchard",
+        App::Launcher => "Tuxidroid",
     }
 }
 
@@ -1651,7 +1684,7 @@ impl Flow {
         programs.dedup();
         let who = match programs.as_slice() {
             [program] => (*program).to_owned(),
-            _ => "Another Orchard program".to_owned(),
+            _ => "Another Tuxidroid program".to_owned(),
         };
         Some(InUse {
             title: if one { "This device is in use" } else { "These devices are in use" },
@@ -1790,7 +1823,7 @@ impl Flow {
     /// Whether the root waits for the board: a system that some boards
     /// can't install downloads nothing before the device says which it is.
     fn root_waits(&self) -> bool {
-        self.assets.board.is_none() && self.system_to_install().is_some_and(|s| !s.unavailable.none())
+        self.assets.board.is_none() && self.system_to_install().is_some_and(|s| !s.for_every_board())
     }
 
     /// `wanted`, where the system at `at` has it, else its first channel.
@@ -3091,7 +3124,7 @@ fn step_inner(app: App, mut flow: Flow, event: Event) -> (Flow, Vec<Effect>) {
             }
             out.extend(fetch(flow.assets.start(&assets::WITH_BOARD)));
             // The root that waited for the board.
-            if flow.system_to_install().is_some_and(|s| !s.unavailable.none()) {
+            if flow.system_to_install().is_some_and(|s| !s.for_every_board()) {
                 out.extend(fetch(flow.assets.start(&assets::AT_START)));
             }
         }
@@ -3905,6 +3938,8 @@ fn update_plain(app: App, ctx: &Ctx, state: State, event: Event) -> (State, Vec<
         (S::WaitingForIpados { device, .. }, E::ChainFailed(_)) => to_dfu_held(ctx, device, Again::RetryPrepare, ctx.at),
         (S::CreateAccount { device, env: None, .. }, E::ChainFailed(_)) => to_dfu_held(ctx, device, Again::Retry, ctx.at),
         (S::Launching { device } | S::Starting { device, .. }, E::ChainFailed(_)) if app == App::Launcher => to_dfu_held(ctx, device, Again::Retry, ctx.at),
+        // Android was installed: the device goes back to iOS, and this app starts it from there.
+        (S::Starting { device, .. }, E::Continue) if app == App::Installer && !asks_account() => start_over(device, ctx.at),
         (state @ S::Starting { .. }, E::Continue) => (state, vec![Effect::Quit]),
         // Quitting from the temporary iPadOS restarts the iPad into normal iPadOS.
         (state @ (S::WaitingForIpados { .. } | S::ChooseSplit { .. } | S::SplitDone { .. }), E::Quit) => (state, vec![Effect::RestartIpad, Effect::Quit]),

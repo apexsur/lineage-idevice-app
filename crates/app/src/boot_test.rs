@@ -126,7 +126,7 @@ pub fn run() {
         cx.on_action(|_: &crate::Quit, cx| cx.quit());
         let window = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1280.), px(820.)), cx))),
-            titlebar: Some(TitlebarOptions { title: Some("Orchard Boot Test".into()), ..Default::default() }),
+            titlebar: Some(TitlebarOptions { title: Some("Tuxidroid Boot Test".into()), ..Default::default() }),
             ..Default::default()
         };
         cx.open_window(window, |window, cx| {

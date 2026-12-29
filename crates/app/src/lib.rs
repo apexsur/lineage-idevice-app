@@ -334,8 +334,8 @@ impl Installer {
             return self.title.clone();
         }
         match self.flow.system.is_some() || self.flow.only_system.is_some() {
-            true => format!("Orchard — {}", orchard_flow::system_name()).into(),
-            false => "Orchard".into(),
+            true => format!("Tuxidroid — {}", orchard_flow::system_name()).into(),
+            false => "Tuxidroid".into(),
         }
     }
 }
@@ -1366,7 +1366,7 @@ pub fn run(app: Kind) {
     let handle = match started {
         Ok(handle) => handle,
         Err(e) => {
-            let name = if app == Kind::Launcher { "Orchard" } else { "The installer" };
+            let name = if app == Kind::Launcher { "Tuxidroid" } else { "The installer" };
             let text = format!("{name} can't start: {e}");
             eprintln!("{text}");
             // Started from the Dock or a menu there is no terminal: say it on screen.
@@ -1399,7 +1399,7 @@ pub fn run(app: Kind) {
     if let Some(rel) = &release {
         orchard_flow::set_system_name(&rel.name);
     }
-    let title: SharedString = if launcher || LINK.get().is_some() { "Orchard".into() } else { format!("Orchard — {}", orchard_flow::system_name()).into() };
+    let title: SharedString = if launcher || LINK.get().is_some() { "Tuxidroid".into() } else { format!("Tuxidroid — {}", orchard_flow::system_name()).into() };
     let pin = release.as_ref().is_none_or(|r| r.account_pin);
     let username: SharedString = release.and_then(|r| r.account_user).unwrap_or_else(|| "user".into()).into();
     Application::new().with_assets(assets::Assets).run(move |cx: &mut App| {
@@ -1412,7 +1412,7 @@ pub fn run(app: Kind) {
             gpui::KeyBinding::new("escape", CloseDialog, None),
         ]);
         // The app's name in its menu: "Install <system>" or "Orchard".
-        let name: SharedString = if launcher { "Orchard".into() } else { title.split(" — ").nth(1).map(|d| format!("Install {d}")).unwrap_or_else(|| "Orchard Installer".into()).into() };
+        let name: SharedString = if launcher { "Tuxidroid".into() } else { title.split(" — ").nth(1).map(|d| format!("Install {d}")).unwrap_or_else(|| "Tuxidroid".into()).into() };
         if cfg!(target_os = "macos") {
             cx.bind_keys([
                 gpui::KeyBinding::new("cmd-h", Hide, None),

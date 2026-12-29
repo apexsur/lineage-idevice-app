@@ -19,6 +19,7 @@ fn ipad() -> Device {
     let (board, name, product, arm) = match std::env::var("ORCHARD_DEMO_DEVICE").ok().as_deref() {
         Some("appletv-hd") => ("j42d", "Apple TV HD", "AppleTV5,3", false),
         Some("appletv-4k") => ("j105a", "Apple TV 4K (1st generation)", "AppleTV6,2", false),
+        Some("n41") => ("n41", "iPhone 5 (GSM)", "iPhone5,1", true),
         Some("n42") => ("n42", "iPhone 5 (Global)", "iPhone5,2", true),
         _ => return device,
     };
@@ -58,7 +59,7 @@ fn download_boards() -> Vec<Device> {
 
 /// Whether the demo's device is a 32-bit board (ORCHARD_DEMO_DEVICE=n42).
 pub fn arm() -> bool {
-    ipad().arm
+    matches!(std::env::var("ORCHARD_DEMO_DEVICE").as_deref(), Ok("n41" | "n42"))
 }
 
 /// orchard's list as the demo has it.
@@ -218,6 +219,10 @@ unavailable = { armv7 = "Fedora has no 32-bit ARM version." }
 "#;
 
 fn demo_systems() -> Vec<crate::distributions::Distribution> {
+    // The iPhone 5: Tuxidroid's own list.
+    if std::env::var("ORCHARD_DEMO_DEVICE").as_deref() == Ok("n41") {
+        return crate::distributions::parse(crate::distributions::BUILT_IN).expect("the app's own list parses");
+    }
     let mut list = crate::distributions::parse(DEMO_LIST).expect("the demo's copy of orchard's list parses");
     let wordmark = include_str!("../../../packaging/omarchy-a-wordmark.svg");
     list[0].wordmark = Some(wordmark.trim().to_owned());

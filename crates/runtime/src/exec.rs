@@ -996,6 +996,12 @@ impl Executor {
         if let Some(platform) = &self.platform {
             rel.set_platform(platform.clone());
         }
+        // An image for one device is never written to another: its platform is not covered.
+        if !rel.boards.is_empty() {
+            for platform in &mut rel.platforms {
+                platform.boards.retain(|b| rel.boards.contains(b));
+            }
+        }
         // Asked for, they win over a release's own too.
         if let Some((_, tools)) = self.install_tools.as_ref().filter(|(for_arm, _)| *for_arm == arm) {
             rel.install_tools = Some(tools.clone());

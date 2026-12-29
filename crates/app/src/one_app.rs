@@ -251,7 +251,7 @@ pub fn choose_system(installer: &Installer, selected: usize, channel: Channel, c
     let mut next = div().w(px(342.)).flex().flex_col();
     if flow.systems.is_empty() {
         let waiting = match &flow.systems_problem {
-            Some(_) => "Can't reach orchard's list of systems. Trying again…",
+            Some(_) => "Can't reach the list of systems. Trying again…",
             None => "Getting the list of systems…",
         };
         next = next.child(waiting_line(waiting, seconds));
@@ -268,7 +268,7 @@ pub fn choose_system(installer: &Installer, selected: usize, channel: Channel, c
         next.child(info_row("System", system.name.clone().into()))
     } else {
         let labels = flow.systems.iter().map(|s| SharedString::from(s.name.clone())).collect();
-        let off = flow.systems.iter().map(|s| device.and_then(|d| s.unavailable.tag(d.arm)).map(SharedString::from)).collect();
+        let off = flow.systems.iter().map(|s| device.and_then(|d| s.tag_on(d)).map(SharedString::from)).collect();
         let at = selected.min(flow.systems.len() - 1);
         next.child(setting_row("System", div().child(crate::select::select_some("system", labels, off, at, true, |this, i| this.select(Event::SelectSystem(i)), installer, cx))))
     };

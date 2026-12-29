@@ -74,6 +74,9 @@ pub struct Release {
     /// The root's architecture (`aarch64`, `armv7`), where the manifest
     /// names it.
     pub architecture: Option<String>,
+    /// The boards the root is for (`boards`), where it isn't for every board of its architecture:
+    /// Android's image carries one device's drivers.
+    pub boards: Vec<String>,
 }
 
 impl Release {
@@ -305,6 +308,7 @@ pub fn parse_release(text: &str, base: &str) -> Result<Release> {
         logo: doc.get("logo").and_then(toml::Value::as_table).map(receipt).transpose()?,
         board_data: doc.get("board_data").and_then(toml::Value::as_table).map(receipt).transpose()?,
         platforms,
+        boards: doc.get("boards").and_then(toml::Value::as_array).map(|a| a.iter().filter_map(|b| b.as_str().map(str::to_owned)).collect()).unwrap_or_default(),
         architecture: doc.get("architecture").and_then(toml::Value::as_str).map(str::to_owned),
     })
 }

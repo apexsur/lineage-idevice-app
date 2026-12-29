@@ -9,9 +9,9 @@ pub(crate) fn version() -> &'static str {
 
 #[derive(Parser)]
 #[command(
-    name = "orchard",
+    name = "tuxidroid",
     version = version(),
-    about = "Boot Linux on iPhones and iPads over USB"
+    about = "Android on iPhones and iPads over USB. Based on Orchard's tools"
 )]
 pub struct Cli {
     #[command(flatten)]

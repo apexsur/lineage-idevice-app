@@ -18,6 +18,8 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     // A panic aborts (release builds): its message and stack into the log first.
     orchard_cache::panic_log::install();
+    // Android asks its owner on the device, not here.
+    orchard_flow::set_asks_account(false);
     let args: Vec<OsString> = std::env::args_os().collect();
     let first = args.get(1).and_then(|a| a.to_str());
     // orchard's own usbmux server, started detached where usbmuxd isn't

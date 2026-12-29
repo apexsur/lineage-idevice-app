@@ -2965,7 +2965,7 @@ pub fn install(global: &Global, args: &InstallArgs) -> ExitCode {
     let wants_pin = release.account_pin;
     out.term.live(None);
     out.event(json!({"event": "release", "name": name, "version": release.version}));
-    out.term.line(vec![s("Orchard Installer", TITLE), s(" · ", MUTED), s(format!("{name} {}", release.version), BLUE)]);
+    out.term.line(vec![s("Tuxidroid", TITLE), s(" · ", MUTED), s(format!("{name} {}", release.version), BLUE)]);
     if let (Some(layer), Some(tree)) = (&kernel, &args.kernel) {
         out.muted(format!("With kernel {} from {}, for {}", layer.kernel_release, tree.display(), layer.platform));
     }
@@ -4087,6 +4087,10 @@ fn ask(out: &mut Out, prompt: Vec<Span>, secret: bool, follow: &mut Option<&mut 
 /// with the flow while a question is open.
 #[allow(clippy::too_many_arguments)]
 fn make_account(out: &mut Out, user: &str, password: Option<String>, pin: Option<String>, wants_pin: bool, ssh_name: Option<&str>, args: &InstallArgs, mut follow: Option<&mut dyn FnMut(&mut Out) -> Follow>) -> Result<orchard_flow::Account, Stop> {
+    // Android asks its owner on the device.
+    if !orchard_flow::asks_account() {
+        return Ok(orchard_flow::Account { username: user.to_owned(), ..Default::default() });
+    }
     out.term.blank();
     out.heading("Create your account", Some(orchard_flow::for_device("Your iPad is getting ready in the meantime.").into()));
     if cfg!(target_os = "macos") {

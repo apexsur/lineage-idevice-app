@@ -832,7 +832,7 @@ pub(crate) fn usbmuxd_notice(installer: &Installer, cx: &mut Context<Installer>)
     let Some(command) = problem.command.clone() else {
         return Some(notice(NoticeTone::Warning, head, orchard_flow::for_device(&body).to_owned()));
     };
-    let intro = orchard_flow::for_device("Orchard reaches your iPad through usbmuxd while it runs iPadOS.").to_owned();
+    let intro = orchard_flow::for_device("Tuxidroid reaches your iPad through usbmuxd while it runs iPadOS.").to_owned();
     let label = if problem.installed { "Start usbmuxd" } else { "Install usbmuxd" };
     let mut box_ = notice(NoticeTone::Warning, head, intro);
     box_ = match &installer.flow.usbmuxd_fix {
@@ -1254,6 +1254,8 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
     // The fields exist while the form shows and while it fades out; drawn
     // without them (never expected: it aborted the app), nothing shows.
     let Some(inputs) = installer.inputs.as_ref() else { return div() };
+    // Android asks its owner on the device: nothing to fill in here, only what happens next.
+    let asks = orchard_flow::asks_account();
     let username = installer.username.clone();
     let row = |label: &'static str, value: gpui::AnyElement, first: bool| {
         let mut r = div()
@@ -1319,7 +1321,7 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
                 .flex()
                 .flex_col()
                 .gap(px(12.))
-                .child(title("Create your account"))
+                .child(title(if asks { "Create your account".to_owned() } else { format!("Install {}", sys()) }))
                 .child(
                     div()
                         .flex()
@@ -1327,7 +1329,7 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
                         .items_start()
                         .gap(px(8.))
                         .child(div().min_w(px(0.)).text_size(px(14.)).line_height(px(20.)).text_color(c(SUBTITLE)).child(if installer.flow.resuming {
-                            "The install continues where it stopped once you've entered your account again."
+                            if asks { "The install continues where it stopped once you've entered your account again." } else { "The install continues where it stopped." }
                         } else {
                             orchard_flow::for_device("Your iPad is getting ready in the meantime.")
                         }))
@@ -1345,8 +1347,12 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
                     d.child(div().w_full().text_size(px(13.)).line_height(px(19.)).text_color(c(AMBER)).child(orchard_flow::ALLOW_ACCESSORY))
                 }),
         )
-        .child(form)
-        .child(ssh_row(account, cx))
+        .when(asks, |d| d.child(form).child(ssh_row(account, cx)))
+        .when(!asks, |d| {
+            d.child(crate::screens::paragraph(orchard_flow::for_device(
+                "You choose the language, Wi-Fi and screen lock on your iPad when Android starts for the first time. Before anything is erased, you see what and confirm it.",
+            )))
+        })
         // The hint beside the button, well apart from it.
         .child(
             div()
@@ -1499,6 +1505,23 @@ fn installing(percent: u8, shown: f32, streamed: bool, since: Instant, stage: Op
 fn starting(took: Option<std::time::Duration>, ready: bool, whole_ipad: bool, ssh: Option<String>, cx: &mut Context<Installer>) -> Div {
     // Tighter than column(): the title with its time, then two short sections.
     let section = || div().w(px(342.)).flex().flex_col().gap(px(10.));
+    // Android's own kernel starts from iOS only: the device restarts there after the install.
+    if !orchard_flow::asks_account() {
+        let text = "Your iPad restarts into iPadOS now. Unlock it, give it a few minutes to settle, then press Continue and Start. The first start of Android takes several minutes.";
+        let later = "Your iPad starts iPadOS again after every restart. To get back to Android, open Tuxidroid and press Start.";
+        return column()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .child(title(format!("{} is installed", sys())))
+                    .children(took.map(|t| div().font_family(MONO).text_size(px(13.)).child(gradient_text(&format!("Installed {} in {:.1}s", sys(), t.as_secs_f64()))))),
+            )
+            .child(section().child(heading("Starting it")).child(crate::screens::paragraph(orchard_flow::for_device(text))))
+            .child(section().child(heading("Later")).child(crate::screens::paragraph(orchard_flow::for_device(later))))
+            .child(actions().pt(px(8.)).child(primary("done", "Continue", 18., 9., Event::Continue, cx)));
+    }
     div()
         .w_full()
         .flex()
@@ -1520,15 +1543,15 @@ fn starting(took: Option<std::time::Duration>, ready: bool, whole_ipad: bool, ss
                 .child({
                     // "Orchard" in the accent: the app to open.
                     let restart = if whole_ipad { orchard_flow::RESTART_WITHOUT_IPADOS } else { "Your iPad starts iPadOS again after a restart." };
-                    let text_35 = orchard_flow::for_device(&format!("{restart} To get back to {}, open the new Orchard app on this computer and plug in your iPad.", sys())).to_owned();
-                    let at = text_35.find("Orchard").unwrap();
+                    let text_35 = orchard_flow::for_device(&format!("{restart} To get back to {}, open the new Tuxidroid app on this computer and plug in your iPad.", sys())).to_owned();
+                    let at = text_35.find("Tuxidroid").unwrap();
                     let blue = gpui::HighlightStyle { color: Some(c(BLUE)), ..Default::default() };
                     div()
                         .w_full()
                         .text_size(px(14.))
                         .line_height(px(21.))
                         .text_color(c(SUBTITLE))
-                        .child(gpui::StyledText::new(text_35).with_highlights(vec![(at..at + "Orchard".len(), blue)]))
+                        .child(gpui::StyledText::new(text_35).with_highlights(vec![(at..at + "Tuxidroid".len(), blue)]))
                 }),
         )
         // The started system's USB network is a new accessory to macOS: it
@@ -1801,7 +1824,7 @@ pub fn trouble_dialog(focus: &gpui::FocusHandle, cx: &mut Context<Installer>) ->
 }
 
 /// Where "Tell us" goes.
-const REPORT: &str = "https://github.com/OrchardLinux/orchard/issues";
+const REPORT: &str = "https://github.com/vgs499p/tuxidroid/issues";
 
 /// The screens of this module, if the state is one of them.
 pub fn text_column(installer: &mut Installer, cx: &mut Context<Installer>) -> Option<gpui::AnyElement> {

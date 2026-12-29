@@ -1914,7 +1914,7 @@ fn a_device_other_work_holds_is_waited_for_not_unplugged() {
     assert_eq!(said.title, "This device is in use");
     assert_eq!(said.hint, "orchard load is working on it. This goes on when it has finished.");
     // Who holds it is not always known.
-    assert!(with(vec![held("")]).in_use().unwrap().hint.starts_with("Another Orchard program is working on it."));
+    assert!(with(vec![held("")]).in_use().unwrap().hint.starts_with("Another Tuxidroid program is working on it."));
     assert_eq!(with(vec![held("a"), held("b")]).in_use().unwrap().title, "These devices are in use");
     // With a device that nobody holds beside it, it is "more than one device".
     assert_eq!(with(vec![held("orchard load"), iphone()]).in_use(), None);
@@ -2447,8 +2447,8 @@ fn offer(channel: Channel, orchard: Orchard) -> Offer {
 
 fn systems() -> Vec<System> {
     vec![
-        System { id: "omarchy-a".into(), name: "Omarchy A".into(), channels: vec![offer(Channel::Stable, Orchard::Dev), offer(Channel::Dev, Orchard::Dev)], formerly: Vec::new(), unavailable: Default::default() },
-        System { id: "minimal-linux".into(), name: "Minimal Alpine".into(), channels: vec![offer(Channel::Stable, Orchard::Dev)], formerly: Vec::new(), unavailable: Default::default() },
+        System { id: "omarchy-a".into(), name: "Omarchy A".into(), channels: vec![offer(Channel::Stable, Orchard::Dev), offer(Channel::Dev, Orchard::Dev)], formerly: Vec::new(), unavailable: Default::default(), boards: Vec::new() },
+        System { id: "minimal-linux".into(), name: "Minimal Alpine".into(), channels: vec![offer(Channel::Stable, Orchard::Dev)], formerly: Vec::new(), unavailable: Default::default(), boards: Vec::new() },
     ]
 }
 
@@ -2535,7 +2535,7 @@ fn a_failed_prefetch_of_the_first_channel_leaves_the_other_one_to_choose() {
         name: "Omarchy A".into(),
         channels: vec![offer(Channel::Dev, Orchard::Dev), offer(Channel::Stable, Orchard::Dev)],
         formerly: Vec::new(),
-        unavailable: Default::default(),
+        unavailable: Default::default(), boards: Vec::new(),
     }];
     let mut flow = Flow { one_app: true, ..Flow::new() };
     let mut e = Vec::new();
@@ -2790,7 +2790,7 @@ fn a_greyed_choice_says_whether_the_model_the_version_or_pwned_dfu_is_why() {
 #[test]
 fn the_first_channel_is_the_default_and_a_channel_brings_its_orchard() {
     // A system whose stable follows orchard's releases and whose dev follows dev.
-    let split = System { id: "split".into(), name: "Split".into(), channels: vec![offer(Channel::Dev, Orchard::Dev), offer(Channel::Stable, Orchard::Latest)], formerly: Vec::new(), unavailable: Default::default() };
+    let split = System { id: "split".into(), name: "Split".into(), channels: vec![offer(Channel::Dev, Orchard::Dev), offer(Channel::Stable, Orchard::Latest)], formerly: Vec::new(), unavailable: Default::default(), boards: Vec::new() };
     let mut flow = Flow { one_app: true, ..Flow::new() };
     for event in [Event::Started, Event::Systems(vec![split]), seen(on(ipad6(), "16.5"), UsbMode::Normal), Event::Install] {
         flow = step(App::Installer, flow, event).0;
@@ -2808,7 +2808,7 @@ fn the_first_channel_is_the_default_and_a_channel_brings_its_orchard() {
     }
     // An orchard given on the command line stays.
     let mut pinned = Flow { one_app: true, orchard_pinned: true, ..Flow::new() };
-    let split = System { id: "split".into(), name: "Split".into(), channels: vec![offer(Channel::Stable, Orchard::Latest)], formerly: Vec::new(), unavailable: Default::default() };
+    let split = System { id: "split".into(), name: "Split".into(), channels: vec![offer(Channel::Stable, Orchard::Latest)], formerly: Vec::new(), unavailable: Default::default(), boards: Vec::new() };
     for event in [Event::Started, Event::Systems(vec![split]), seen(on(ipad6(), "16.5"), UsbMode::Normal), Event::Install, Event::Continue] {
         pinned = step(App::Installer, pinned, event).0;
     }
@@ -3208,7 +3208,7 @@ fn fedora() -> System {
         name: "Fedora Remix".into(),
         channels: vec![offer(Channel::Stable, Orchard::Dev)],
         formerly: Vec::new(),
-        unavailable: Unavailable { aarch64: None, armv7: Some(FEDORA_WHY.into()) },
+        unavailable: Unavailable { aarch64: None, armv7: Some(FEDORA_WHY.into()) }, boards: Vec::new(),
     }
 }
 
@@ -4026,7 +4026,7 @@ fn henriks_fire_tv_stick_session_goes_to_its_end() {
         name: "Omarchy A".into(),
         channels: vec![offer(Channel::Edge, Orchard::Dev), offer(Channel::Stable, Orchard::Dev)],
         formerly: Vec::new(),
-        unavailable: Default::default(),
+        unavailable: Default::default(), boards: Vec::new(),
     }];
     // Every step: a file the install waits for is being fetched.
     let check = |flow: &Flow, at: &str| {
@@ -4227,7 +4227,7 @@ fn a_list_coming_after_the_screen_selects_the_first_channel() {
         name: "Omarchy A".into(),
         channels: vec![offer(Channel::Edge, Orchard::Dev), offer(Channel::Stable, Orchard::Dev)],
         formerly: Vec::new(),
-        unavailable: Default::default(),
+        unavailable: Default::default(), boards: Vec::new(),
     }];
     let mut flow = Flow { one_app: true, ..Flow::new() };
     for event in [Event::Started, seen(on(ipad6(), "16.5"), UsbMode::Normal), Event::Install, Event::Systems(edge_first.clone())] {

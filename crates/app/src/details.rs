@@ -152,7 +152,7 @@ fn diagnostics(installer: &Installer) -> String {
     };
     let system = orchard_flow::system_named().map(|name| format!(" · {name}")).unwrap_or_default();
     let mut out = format!(
-        "Orchard {program} {}{system} · {} {}\nDevice: {device}\nFlags: {}\nAttempt: {}\nStage: {}\n",
+        "Tuxidroid {program} {}{system} · {} {}\nDevice: {device}\nFlags: {}\nAttempt: {}\nStage: {}\n",
         orchard_version::get(),
         std::env::consts::OS,
         std::env::consts::ARCH,
