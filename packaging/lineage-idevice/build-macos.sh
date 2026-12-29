@@ -3,7 +3,7 @@
 # crates/app's orchard-app), signed ad hoc, and Install-Android-macOS.zip of it.
 set -euo pipefail
 program=$1 version=$2 out=$3 here=$(cd "$(dirname "$0")" && pwd)
-app=$out/Install Android.app/Contents
+app="$out/Install Android.app/Contents"
 [ ! -e "$out/Install Android.app" ] || { echo "$out/Install Android.app is already there" >&2; exit 1; }
 mkdir -p "$app/MacOS" "$app/Resources"
 cp "$program" "$app/MacOS/lineage-idevice"; chmod 755 "$app/MacOS/lineage-idevice"
