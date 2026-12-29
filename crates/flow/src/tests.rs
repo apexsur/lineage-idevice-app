@@ -4284,6 +4284,9 @@ fn a_phone_ios_fills_makes_room_only_after_the_approval() {
     assert!(e.is_empty() && same == making);
     let (same, e) = update_with(App::Installer, &at_ios(), making.clone(), Event::Detached { id: phone.id.clone() });
     assert!(e.is_empty() && same == making);
+    // The sign-in no longer works: asked, and the approval with it again.
+    let (s, _) = update_with(App::Installer, &at_ios(), making.clone(), Event::KdfuNeedsPassword);
+    assert_eq!(kind(App::Installer, &s), ScreenKind::KdfuPassword);
     // Made: on into kDFU, which the same try goes on to. Failed: says why.
     let (s, e) = update_with(App::Installer, &at_ios(), making.clone(), Event::RoomMade);
     assert!(e.is_empty() && s == entering(phone.clone()));

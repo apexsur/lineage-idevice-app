@@ -1559,6 +1559,7 @@ fn download_dialog(
 fn quit_blocked_dialog(state: &State, focus: &gpui::FocusHandle, cx: &mut Context<Installer>) -> Div {
     let (title, body) = match state {
         State::Splitting { .. } => ("Wait until the split is done".to_owned(), orchard_flow::for_device("Your iPad is splitting its storage. Quit once it's done.").to_owned()),
+        State::MakingRoom { .. } => ("Wait until there is room".to_owned(), orchard_flow::for_device("Your iPad is shrinking its own storage. Leave it on, and quit once it's done.").to_owned()),
         State::Starting { title: name, .. } => (format!("Wait until {name} has started"), orchard_flow::for_device("Your iPad is still loading it. Quit once it's starting.").to_owned()),
         State::Installing { .. } => {
             let name = orchard_flow::system_name();

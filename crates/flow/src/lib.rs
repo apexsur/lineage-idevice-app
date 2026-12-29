@@ -3825,6 +3825,8 @@ fn update_plain(app: App, ctx: &Ctx, state: State, event: Event) -> (State, Vec<
         }
         (S::MakingRoom { device, why }, E::RoomMade) => (S::EnteringKdfu { device, why, left: false, problem: None }, none()),
         (S::MakingRoom { device, why }, E::KdfuNeedsRoom { used_mb, refused }) => (S::MakeRoom { device, why, used_mb, refused, approved: false }, none()),
+        (S::MakingRoom { device, why }, E::KdfuNeedsPassword) => (S::KdfuPassword { device, why, password: Secret::default(), problem: None }, none()),
+        (S::MakingRoom { device, why }, E::KdfuRefused(problem)) => (S::KdfuPassword { device, why, password: Secret::default(), problem: Some(problem) }, none()),
         (S::MakingRoom { device, why }, E::KdfuFailed(problem)) => (S::EnteringKdfu { device, why, left: false, problem: Some(problem) }, none()),
         (S::MakingRoom { device: d, why }, E::Attached { device, .. }) if d.id == device.id => (S::MakingRoom { device: carried(&d, device), why }, none()),
         // Again, from iOS: the device must be running it.

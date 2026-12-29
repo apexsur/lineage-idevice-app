@@ -1124,7 +1124,7 @@ fn make_room(used_mb: u32, refused: Option<&str>, approved: bool, connected: boo
     if let Some(refused) = refused {
         return column()
             .gap(px(22.))
-            .child(header("iOS has no room to give yet", orchard_flow::for_device("Nothing was changed on your iPad."), TITLE))
+            .child(header("iOS has no room to give yet", orchard_flow::for_device("The storage of your iPad was not changed."), TITLE))
             .child(notice(NoticeTone::Warning, "Make some space first", refused.to_owned()))
             .child(actions().child(gated("room-again", "Check again", connected, Event::Retry, cx)));
     }

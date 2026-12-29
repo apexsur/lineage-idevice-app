@@ -72,7 +72,7 @@ pub const EMBEDDED_SHA256: &str = "8f838261f82efdacf88784dee23d60cd51683d7a23f45
 /// packaging/lineage-idevice/resize-hfs-n41 builds it. It can shrink Data's
 /// filesystem through iOS and has no code that writes the partition table.
 const RESIZE_N41: &[u8] = include_bytes!("../assets/resize-hfs-n41");
-pub const RESIZE_N41_SHA256: &str = "38dab205b07beff35c478772cd06c82cf9abf2a59778e258ff70a9ae5ba019f6";
+pub const RESIZE_N41_SHA256: &str = "a8cde21ec1c7949044ce4a5d07ed5f74c26082fb306f4120b5db20c1bc942bbb";
 
 /// Whether iOS may make room in this try, and what to call once it did.
 pub struct Room<'a> {
@@ -225,8 +225,10 @@ pub fn ssh_args(exe: &Path, udid: &str, control: &Path, identities: &[PathBuf], 
         "-oLogLevel=ERROR".into(),
         "-oHostKeyAlgorithms=+ssh-rsa".into(),
         "-oPubkeyAcceptedAlgorithms=+ssh-rsa".into(),
+        // iOS can stall for a while as it shrinks its storage; a cable that
+        // is pulled ends the connection at once either way.
         "-oServerAliveInterval=5".into(),
-        "-oServerAliveCountMax=3".into(),
+        "-oServerAliveCountMax=36".into(),
         "-oConnectTimeout=20".into(),
         "-oNumberOfPasswordPrompts=1".into(),
     ];
@@ -509,13 +511,15 @@ fn make_room(ssh: &Ssh, board: &str, room: &Room, say: &dyn Fn(&str)) -> Result<
     let mut tries = 0;
     let plan = loop {
         tries += 1;
-        ssh.must(&format!("cat > {RESIZE_REMOTE} && chmod 755 {RESIZE_REMOTE}"), "Copying the resize helper", Some(&data))?;
+        // A new file each time: writing over the one a shrink still runs
+        // from would have iOS kill it.
+        ssh.must(&format!("cat > {RESIZE_REMOTE}.new && chmod 755 {RESIZE_REMOTE}.new && mv -f {RESIZE_REMOTE}.new {RESIZE_REMOTE}"), "Copying the resize helper", Some(&data))?;
         let ran = ssh.sh(&format!("{RESIZE_REMOTE} plan --data-size {N42_DATA_SIZE}"), None, Duration::from_secs(120))?;
         match ran.code {
             Some(0) => break ran.stdout,
             // A fresh boot kills a newly copied binary for a while (Killed: 9).
             Some(137) if tries < 5 => std::thread::sleep(Duration::from_secs(15)),
-            _ => return Err(fail(format!("the resize helper's plan failed: {}", ran.stderr.trim()))),
+            _ => return Err(fail(format!("iOS's storage isn't as the installer knows it from an iPhone 5 with iOS 8.4.1 and 16 GB, so it was not changed: {}", ran.stderr.trim()))),
         }
     };
     let state = json_field(&plan, "state").unwrap_or_default();
@@ -534,7 +538,7 @@ fn make_room(ssh: &Ssh, board: &str, room: &Room, say: &dyn Fn(&str)) -> Result<
             if json_field(&verified.stdout, "matches").as_deref() != Some("true") {
                 return Err(fail(format!("iOS's shrunk Data does not check out: {}", verified.stdout.trim())));
             }
-            orchard_formats::lwvm::allow_n42_release(true);
+            confirmed(ssh)?;
             say("iOS's Data is 3 GiB already (iOS checked it)");
             return Ok(None);
         }
@@ -548,25 +552,49 @@ fn make_room(ssh: &Ssh, board: &str, room: &Room, say: &dyn Fn(&str)) -> Result<
     }
     let id = json_field(&plan, "shrinkPlanID").filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or_else(|| fail("the resize helper gave no shrink plan"))?;
+    // A try that ended without shrinking, set aside only now, approved.
+    if json_field(&plan, "retryAvailable").as_deref() == Some("true") {
+        let ran = ssh.sh(&format!("{RESIZE_REMOTE} retire-shrink --data-size {N42_DATA_SIZE}"), None, Duration::from_secs(120))?;
+        if ran.code != Some(0) {
+            return Err(fail(format!("the earlier try can't be set aside: {}", ran.stderr.trim())));
+        }
+    }
     say("Shrinking iOS's Data to 3 GiB (iOS does it)");
     let ran = ssh.sh(&format!("{RESIZE_REMOTE} shrink --data-size {N42_DATA_SIZE} {id}"), None, Duration::from_secs(3600))?;
     orchard_cache::note!("{} resize: shrink {}", crate::install::stamp(), ran.stdout.trim().replace('\n', " | "));
     if json_field(&ran.stdout, "state").as_deref() != Some("verified") {
         let status = ssh.sh(&format!("{RESIZE_REMOTE} status"), None, Duration::from_secs(60)).map(|r| r.stdout).unwrap_or_default();
-        return Err(fail(format!("iOS's Data shrink did not finish as verified; nothing more is done. Its journal: {}", status.trim())));
+        orchard_cache::note!("{} resize: journal {}", crate::install::stamp(), status.trim());
+        return Err(fail("iOS didn't confirm that it made room. It may still be at work: leave the device on and connected for ten minutes, then try again. The installer checks first and changes nothing without asking."));
     }
     let verified = ssh.sh(&format!("{RESIZE_REMOTE} verify-shrink --data-size {N42_DATA_SIZE} {id}; sync; sync"), None, Duration::from_secs(120))?;
     if json_field(&verified.stdout, "matches").as_deref() != Some("true") {
         return Err(fail(format!("the shrunk Data filesystem does not check out: {}", verified.stdout.trim())));
     }
-    orchard_formats::lwvm::allow_n42_release(true);
+    confirmed(ssh)?;
     say("iOS's Data is 3 GiB");
     Ok(None)
 }
 
+/// Notes the partition table whose Data iOS has just checked: only that one
+/// may the install cut to 3 GiB.
+fn confirmed(ssh: &Ssh) -> Result<()> {
+    let read = ssh.bytes(&format!("{RESIZE_REMOTE} headers"), Duration::from_secs(120))?;
+    let (Some(table), Some(copy)) = (read.get(..4096), read.get(4096..8192)) else {
+        return Err(fail("the partition table could not be read"));
+    };
+    orchard_formats::lwvm::parse(table, copy, None).map_err(|e| fail(format!("the partition table: {e}")))?;
+    orchard_formats::lwvm::allow_n42_release(Some(table));
+    Ok(())
+}
+
 /// Why iOS can't make room as it is now, from the helper's plan; None: it can.
 fn no_room(plan: &str) -> Option<String> {
-    if json_field(plan, "shrinkAvailable").as_deref() == Some("true") {
+    let is = |key: &str| json_field(plan, key).as_deref() == Some("true");
+    if is("shrinkRunning") {
+        return Some("iOS is still making room from the last try. Leave the device on and connected for a few minutes, then check again.".to_owned());
+    }
+    if is("shrinkAvailable") {
         return None;
     }
     let used = json_field(plan, "usedBytes").and_then(|b| b.parse::<u64>().ok()).unwrap_or(u64::MAX);
@@ -576,8 +604,12 @@ fn no_room(plan: &str) -> Option<String> {
         let (used, over) = (used as f64 / 1e9, (used - MOST) as f64 / 1e9);
         return Some(format!("iOS uses {used:.1} GB for apps, photos and data. It has to be under 2.9 GB: delete at least {over:.1} GB, then check again."));
     }
+    if is("retryAvailable") {
+        return None;
+    }
     if plan.contains("already recorded") {
-        return Some("An earlier try to make room didn't finish, or still runs. Leave the device on for a few minutes, then check again. The installer doesn't try twice.".to_owned());
+        let error = json_field(plan, "lastErrno").filter(|e| e != "0").map(|e| format!(" (iOS's error {e})")).unwrap_or_default();
+        return Some(format!("iOS tried several times and could not make room{error}. Its storage is as it was. The installer doesn't try again: please report this to lineage-idevice."));
     }
     Some(json_field(plan, "reason").filter(|r| !r.is_empty()).unwrap_or_else(|| "iOS can't make room as it is now.".to_owned()))
 }
@@ -590,6 +622,8 @@ pub fn enter(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: 
 }
 
 fn run(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: crate::ibss::ArmUse, password: Option<String>, room: &Room, say: &dyn Fn(&str)) -> Result<Outcome> {
+    // What iOS confirmed before was for that try.
+    orchard_formats::lwvm::allow_n42_release(None);
     say("Preparing the patched iBSS");
     let ibss = ibss(executor, board)?;
     // The m1n1 that follows kDFU, while the phone is still in iOS: without
@@ -829,7 +863,11 @@ mod tests {
         assert_eq!(no_room(&plan(1_500_000_000, true, "")), None);
         let full = no_room(&plan(5_000_000_000, false, "Target leaves less than 256 MiB free in Data")).unwrap();
         assert!(full.contains("uses 5.0 GB") && full.contains("at least 2.0 GB"), "{full}");
-        assert!(no_room(&plan(1, false, "A shrink is already recorded. Use status and verify-shrink.")).unwrap().contains("doesn't try twice"));
+        let recorded = |extra: &str| plan(1, false, "A shrink is already recorded. Use status and verify-shrink.").replace(r#""journals""#, &format!(r#"{extra},"journals""#));
+        assert!(no_room(&recorded(r#""shrinkRunning":true,"retryAvailable":false"#)).unwrap().contains("still making room"));
+        assert_eq!(no_room(&recorded(r#""shrinkRunning":false,"retryAvailable":true"#)), None, "an ended try is offered again");
+        let over = no_room(&recorded(r#""shrinkRunning":false,"retryAvailable":false,"lastErrno":35"#)).unwrap();
+        assert!(over.contains("several times") && over.contains("error 35"), "{over}");
         assert_eq!(no_room(&plan(1, false, "The kernel would refuse")).as_deref(), Some("The kernel would refuse"));
         assert!(no_room("").is_some());
     }

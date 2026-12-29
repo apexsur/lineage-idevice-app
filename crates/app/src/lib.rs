@@ -275,7 +275,7 @@ pub fn quit_refused(app: orchard_flow::App, flow: &Flow, handing_off: bool) -> b
     handing_off
         || match app {
             orchard_flow::App::Launcher => matches!(flow.state, State::Launching { .. }) || (matches!(flow.state, State::Starting { .. }) && !flow.entry_started),
-            _ => matches!(flow.state, State::Splitting { .. } | State::Installing { .. }),
+            _ => matches!(flow.state, State::Splitting { .. } | State::MakingRoom { .. } | State::Installing { .. }),
         }
 }
 
@@ -1622,6 +1622,7 @@ mod tests {
         assert!(!quit_refused(App::Installer, &booting, false));
         assert!(quit_refused(App::Installer, &booting, true));
         assert!(quit_refused(App::Launcher, &found, true));
+        assert!(quit_refused(App::Installer, &flow(State::MakingRoom { device: ipad(), why: orchard_flow::Again::Install }), false));
         assert!(quit_refused(App::Installer, &flow(State::Installing { device: ipad(), percent: 3, link: Link::Up, streamed: false, step: None }), false));
     }
 
