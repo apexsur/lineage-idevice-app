@@ -76,8 +76,8 @@ pub struct InstallArgs {
     /// removing a system snapshot
     #[arg(long)]
     pub yes: bool,
-    /// Allow SSH from this computer (import its keys)
-    #[arg(long)]
+    /// Allow SSH from this computer (import its keys); for Android, USB debugging from it
+    #[arg(long, visible_alias = "usb-debugging")]
     pub ssh: bool,
     /// Don't allow SSH and don't ask
     #[arg(long, conflicts_with = "ssh")]
@@ -4089,7 +4089,7 @@ fn ask(out: &mut Out, prompt: Vec<Span>, secret: bool, follow: &mut Option<&mut 
 fn make_account(out: &mut Out, user: &str, password: Option<String>, pin: Option<String>, wants_pin: bool, ssh_name: Option<&str>, args: &InstallArgs, mut follow: Option<&mut dyn FnMut(&mut Out) -> Follow>) -> Result<orchard_flow::Account, Stop> {
     // Android asks its owner on the device.
     if !orchard_flow::asks_account() {
-        return Ok(orchard_flow::Account { username: user.to_owned(), ..Default::default() });
+        return Ok(orchard_flow::Account { username: user.to_owned(), ssh: args.ssh, ..Default::default() });
     }
     out.term.blank();
     out.heading("Create your account", Some(orchard_flow::for_device("Your iPad is getting ready in the meantime.").into()));

@@ -941,6 +941,10 @@ impl Worker {
         if let Some(a) = plan.get_mut("account").filter(|a| a.is_object()) {
             self.ssh_access(a, account, &device)?;
         }
+        // lineage-idevice: USB debugging, which trusts this computer. Only when chosen, as its key.
+        if account.ssh {
+            plan["usb_debugging"] = json!({"key": crate::adb_key::here()?});
+        }
         // The started system says when it is ready (orchard's install step adds that to it).
         if let Some(ready) = release.ready.as_ref().filter(|_| self.disk.is_none()) {
             plan["ready"] = json!(ready);

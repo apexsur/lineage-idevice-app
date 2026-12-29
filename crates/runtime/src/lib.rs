@@ -5,6 +5,7 @@
 //! opened or sent. Effects are carried out by executors added one at a time.
 pub mod access_checkra1n;
 pub mod afc;
+mod adb_key;
 pub mod own_files;
 pub mod split_check;
 pub mod access_dopamine;

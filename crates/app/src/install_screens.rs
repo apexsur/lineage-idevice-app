@@ -82,7 +82,22 @@ fn approve_with(words: &'static str, approved: bool, cx: &mut Context<Installer>
 }
 
 /// "Allow SSH from this computer", with its (i) (3.2).
+/// USB debugging in the Android to install, for this computer.
+fn debugging_row(account: &Account, cx: &mut Context<Installer>) -> impl IntoElement {
+    let note = "This computer can then see and control Android without asking on the device: for developers, or if its screen is broken.";
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(access_row(account, "Turn on USB debugging", false, cx))
+        .child(div().pl(px(26.)).text_size(px(13.)).line_height(px(19.)).text_color(c(MUTED)).child(note))
+}
+
 fn ssh_row(account: &Account, cx: &mut Context<Installer>) -> impl IntoElement {
+    access_row(account, "Allow SSH from this computer", true, cx)
+}
+
+fn access_row(account: &Account, text: &'static str, info: bool, cx: &mut Context<Installer>) -> Div {
     let on = account.ssh;
     let toggled = {
         let mut a = account.clone();
@@ -99,13 +114,13 @@ fn ssh_row(account: &Account, cx: &mut Context<Installer>) -> impl IntoElement {
         .cursor_pointer()
         .text_size(px(14.))
         .text_color(c(TEXT))
-        .child("Allow SSH from this computer")
+        .child(text)
         .on_click(cx.listener(move |this, _, _, _| this.send(Event::EditAccount(toggled.clone()))));
-    let info = div().id("ssh-info").cursor_pointer().child(icon("info", 15., c(MUTED))).on_click(cx.listener(|this, _, _, cx| {
+    let more = div().id("ssh-info").cursor_pointer().child(icon("info", 15., c(MUTED))).on_click(cx.listener(|this, _, _, cx| {
         this.ssh_info = true;
         cx.notify();
     }));
-    div().flex().flex_row().items_center().gap(px(10.)).child(boxed).child(label).child(info)
+    div().flex().flex_row().items_center().gap(px(10.)).child(boxed).child(label).when(info, |d| d.child(more))
 }
 
 /// 3.2i: what "Allow SSH from this computer" does.
@@ -1303,7 +1318,7 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
     } else if valid && !ready {
         Some(orchard_flow::for_device("Your iPad is still getting ready."))
     } else if valid && waiting_for == Some(orchard_flow::Asset::Firmware) {
-        Some(orchard_flow::for_device("Still getting your iPad's own firmware from Apple. This can take several minutes."))
+        Some(orchard_flow::for_device("Getting firmware from Apple. This can take minutes."))
     } else if valid && downloading {
         // With how far it is, while the download says.
         Some(orchard_flow::for_device(&match installer.download_percent {
@@ -1355,6 +1370,7 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
             d.child(crate::screens::paragraph(orchard_flow::for_device(
                 "You choose the language, Wi-Fi and screen lock on your iPad when Android starts for the first time. Before anything is erased, you see what and confirm it.",
             )))
+            .child(debugging_row(account, cx))
         })
         // The hint beside the button, well apart from it.
         .child(
@@ -1933,7 +1949,7 @@ pub fn text_column(installer: &mut Installer, cx: &mut Context<Installer>) -> Op
         }
         State::Starting { .. } => {
             let took = crate::install_took();
-            let ssh = installer.ssh_chosen.then(|| orchard_flow::ssh_command(&installer.username, installer.flow.ssh_name.as_deref()));
+            let ssh = (installer.ssh_chosen && orchard_flow::asks_account()).then(|| orchard_flow::ssh_command(&installer.username, installer.flow.ssh_name.as_deref()));
             starting(took, installer.flow.system_ready, installer.flow.whole_ipad, ssh, cx).into_any_element()
         }
         _ => return None,

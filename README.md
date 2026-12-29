@@ -1,3 +1,18 @@
+# Install Android
+
+The app that installs Android on iPhones and iPads for [lineage-idevice](https://github.com/apexsur/lineage-idevice).
+It is a changed copy of [Orchard's tools](https://github.com/OrchardLinux/tools), independent of Orchard Linux;
+[NOTICE.lineage-idevice](NOTICE.lineage-idevice) says what differs. There is no download yet. To build the Mac app:
+
+```sh
+cargo build --release -p orchard-installer-app --bin orchard-app --features gpui/runtime_shaders
+packaging/lineage-idevice/build-macos.sh target/release/orchard-app 0.1.0 dist
+```
+
+What follows is the original's readme; its downloads are Orchard's own app.
+
+---
+
 # Orchard tools
 
 <!-- platform:start -->
