@@ -1,0 +1,7 @@
+lineage-orchard's app is a changed copy of Orchard's tools (https://github.com/OrchardLinux/tools), changed
+since 2026-12-29 by vgs499p. It is under the same licence, GPL-2.0-or-later (LICENSE), and keeps their
+copyright notices. The git history shows each change.
+
+lineage-orchard is based on Orchard Linux. It is not an Orchard Linux project and not endorsed by it; report
+problems with this app to lineage-orchard. Orchard's name and logo are theirs. Android is a trademark of
+Google LLC; LineageOS is a trademark of the LineageOS project. Neither is connected with lineage-orchard.

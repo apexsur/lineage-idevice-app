@@ -439,7 +439,7 @@ pub fn snapshot_failure(layout: &Layout, offer: SnapshotOffer, reason: &str) -> 
 /// 8.21's title and text (the app): what erasing iPadOS means. The
 /// terminal (T.16) says the same with its own command for later starts.
 pub fn whole_ipad_confirm(layout: &Layout) -> (&'static str, String) {
-    (for_device("Use the whole iPad?"), whole_ipad_body(layout, "Tuxidroid Launcher"))
+    (for_device("Use the whole iPad?"), whole_ipad_body(layout, "Install Android"))
 }
 
 /// What erasing iPadOS means, with how later starts go (`launcher`: Orchard
@@ -999,7 +999,7 @@ impl Usbmuxd {
     pub fn text(&self) -> (&'static str, String) {
         let title = if self.installed { "usbmuxd isn't running" } else { "usbmuxd isn't installed" };
         let body = format!(
-            "Tuxidroid reaches your iPad through usbmuxd while it runs iPadOS.{}",
+            "This app reaches your iPad through usbmuxd while it runs iPadOS.{}",
             match &self.command {
                 Some(command) => format!(" Run this in a terminal: {command}"),
                 None => " Install the usbmuxd package for this computer.".to_owned(),
@@ -1562,9 +1562,9 @@ impl Unavailable {
 }
 
 /// Why a system whose `boards` leave a device out can't be installed on it.
-pub const NO_PORT: &str = "There is no Android port for this device yet. github.com/apexsur/tuxidroid says how to make one.";
+pub const NO_PORT: &str = "There is no Android port for this device yet. github.com/apexsur/lineage-orchard says how to make one.";
 
-/// A system the app offers (Tuxidroid's list).
+/// A system the app offers (this app's own list).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct System {
     pub id: String,
@@ -1645,7 +1645,7 @@ pub struct Chosen {
 pub fn app_name(app: App) -> &'static str {
     match app {
         App::Installer => "The installer",
-        App::Launcher => "Tuxidroid",
+        App::Launcher => "Install Android",
     }
 }
 
@@ -1684,7 +1684,7 @@ impl Flow {
         programs.dedup();
         let who = match programs.as_slice() {
             [program] => (*program).to_owned(),
-            _ => "Another Tuxidroid program".to_owned(),
+            _ => "Another copy of this installer".to_owned(),
         };
         Some(InUse {
             title: if one { "This device is in use" } else { "These devices are in use" },

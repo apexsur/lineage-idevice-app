@@ -219,7 +219,7 @@ unavailable = { armv7 = "Fedora has no 32-bit ARM version." }
 "#;
 
 fn demo_systems() -> Vec<crate::distributions::Distribution> {
-    // The iPhone 5: Tuxidroid's own list.
+    // The iPhone 5: lineage-orchard's own list.
     if std::env::var("ORCHARD_DEMO_DEVICE").as_deref() == Ok("n41") {
         return crate::distributions::parse(crate::distributions::BUILT_IN).expect("the app's own list parses");
     }

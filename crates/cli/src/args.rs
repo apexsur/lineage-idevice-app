@@ -9,7 +9,7 @@ pub(crate) fn version() -> &'static str {
 
 #[derive(Parser)]
 #[command(
-    name = "tuxidroid",
+    name = "lineage-orchard",
     version = version(),
     about = "Android on iPhones and iPads over USB. Based on Orchard's tools"
 )]

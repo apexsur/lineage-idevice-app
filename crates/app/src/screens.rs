@@ -683,9 +683,9 @@ fn found(app: orchard_flow::App, one_app: bool, device: &Device, mode: UsbMode, 
         Next::RoomFromDfu => ("Next, make room".into(), format!("The installer starts your {name} to split the storage between {os} and {sys}.")),
         Next::Install => (format!("Next, install {sys}"), format!("The installer starts your {name} and installs {sys}.")),
         Next::StartSystem if matches!(mode, UsbMode::Dfu | UsbMode::PwnedDfu) => {
-            ("Next, start the installed system".into(), format!("Tuxidroid starts the system installed on your {name}. If there is more than one, you choose."))
+            ("Next, start the installed system".into(), format!("This app starts the system installed on your {name}. If there is more than one, you choose."))
         }
-        Next::StartSystem => ("Next, start the installed system".into(), format!("Your {name} restarts and Tuxidroid walks you through the next steps. If more than one system is installed, you choose.")),
+        Next::StartSystem => ("Next, start the installed system".into(), format!("Your {name} restarts and this app walks you through the next steps. If more than one system is installed, you choose.")),
         Next::RestartNormally => ("Next, restart it normally".into(), restart()),
         Next::LinuxRunning => ("Linux is running".into(), orchard_flow::linux_running_text(device.model)),
         Next::LinuxSteps => ("Put it in DFU mode".into(), format!("Linux is running, so use the buttons: it cannot enter DFU mode by itself.")),
@@ -810,7 +810,7 @@ fn not_available(device: &Device, not_for: &orchard_flow::NotFor) -> Div {
 }
 
 /// Where the supported devices are listed.
-const SUPPORTED_DEVICES: &str = "https://github.com/apexsur/tuxidroid/blob/main/docs/devices.md";
+const SUPPORTED_DEVICES: &str = "https://github.com/apexsur/lineage-orchard/blob/main/docs/devices.md";
 
 /// 1.8: several devices in DFU.
 /// Every Apple device on USB, by name and what it runs (1.3).
@@ -1476,20 +1476,20 @@ pub fn quit_copy(state: &State) -> Option<(&'static str, String)> {
     Some(match state {
         // The temporary iPadOS: quitting restarts the iPad into normal iPadOS.
         State::WaitingForIpados { device, .. } | State::ChooseSplit { device, .. } => {
-            ("Quit Tuxidroid?", orchard_flow::for_device(&format!("Your {} restarts into iPadOS. Nothing on it has been changed.", kind(device))).to_owned())
+            ("Quit the installer?", orchard_flow::for_device(&format!("Your {} restarts into iPadOS. Nothing on it has been changed.", kind(device))).to_owned())
         }
         State::SplitDone { device, .. } => (
-            "Quit Tuxidroid?",
+            "Quit the installer?",
             orchard_flow::for_device(&format!("Your {} restarts into iPadOS. Its storage stays split, so you can install {} later.", kind(device), orchard_flow::system_name())).to_owned(),
         ),
         // In DFU mode: the installer can't restart it.
         State::Found { device, mode: UsbMode::Dfu | UsbMode::PwnedDfu, .. } | State::DfuAgain { device, seen: Some(UsbMode::Dfu | UsbMode::PwnedDfu), .. } => (
-            "Quit Tuxidroid?",
+            "Quit the installer?",
             format!("Your {k} is in DFU mode. To use it normally again, restart it: {s}.", k = kind(device), s = restart_steps(device)),
         ),
         // In the install system.
         State::CreateAccount { device, .. } | State::ConfirmErase { device, .. } | State::NotPrepared { device, .. } | State::InstallFailed { device } => (
-            "Quit Tuxidroid?",
+            "Quit the installer?",
             format!("Your {k} is in a special startup mode for the installer. To use it normally again, restart it: {s}.", k = kind(device), s = restart_steps(device)),
         ),
         _ => return None,
@@ -1498,7 +1498,7 @@ pub fn quit_copy(state: &State) -> Option<(&'static str, String)> {
 
 /// ⌘Q / close: really quit? Says how to get the device back to normal.
 fn quit_dialog(state: &State, focus: &gpui::FocusHandle, cx: &mut Context<Installer>) -> Div {
-    let (title, body) = quit_copy(state).unwrap_or(("Quit Tuxidroid?", String::new()));
+    let (title, body) = quit_copy(state).unwrap_or(("Quit the installer?", String::new()));
     dialog(440.)
         .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).text_color(c(TITLE)).child(title))
         .child(paragraph(body))

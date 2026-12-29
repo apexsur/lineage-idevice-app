@@ -1,4 +1,4 @@
-//! Tuxidroid: files that are signed for one phone and that Android needs from
+//! lineage-orchard: files that are signed for one phone and that Android needs from
 //! its iOS, copied while the app is signed in there on the way to an install.
 //! They are kept in the cache's private folder, by the phone's ECID, and go to
 //! the phone as its own private firmware. They never leave this computer

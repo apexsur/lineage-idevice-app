@@ -9,12 +9,12 @@ pub fn notify(text: &str) {
     let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
     let result = if cfg!(target_os = "macos") {
         Command::new("osascript")
-            .args(["-e", &format!("display notification \"{escaped}\" with title \"Tuxidroid\"")])
+            .args(["-e", &format!("display notification \"{escaped}\" with title \"Install Android\"")])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
     } else {
-        Command::new("notify-send").args(["Tuxidroid", text]).stdout(Stdio::null()).stderr(Stdio::null()).status()
+        Command::new("notify-send").args(["Install Android", text]).stdout(Stdio::null()).stderr(Stdio::null()).status()
     };
     if let Err(e) = result {
         orchard_cache::note!("notify: {e}");

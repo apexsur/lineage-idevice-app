@@ -2965,7 +2965,7 @@ pub fn install(global: &Global, args: &InstallArgs) -> ExitCode {
     let wants_pin = release.account_pin;
     out.term.live(None);
     out.event(json!({"event": "release", "name": name, "version": release.version}));
-    out.term.line(vec![s("Tuxidroid", TITLE), s(" · ", MUTED), s(format!("{name} {}", release.version), BLUE)]);
+    out.term.line(vec![s("Install Android", TITLE), s(" · ", MUTED), s(format!("{name} {}", release.version), BLUE)]);
     if let (Some(layer), Some(tree)) = (&kernel, &args.kernel) {
         out.muted(format!("With kernel {} from {}, for {}", layer.kernel_release, tree.display(), layer.platform));
     }

@@ -1914,7 +1914,7 @@ fn a_device_other_work_holds_is_waited_for_not_unplugged() {
     assert_eq!(said.title, "This device is in use");
     assert_eq!(said.hint, "orchard load is working on it. This goes on when it has finished.");
     // Who holds it is not always known.
-    assert!(with(vec![held("")]).in_use().unwrap().hint.starts_with("Another Tuxidroid program is working on it."));
+    assert!(with(vec![held("")]).in_use().unwrap().hint.starts_with("Another copy of this installer is working on it."));
     assert_eq!(with(vec![held("a"), held("b")]).in_use().unwrap().title, "These devices are in use");
     // With a device that nobody holds beside it, it is "more than one device".
     assert_eq!(with(vec![held("orchard load"), iphone()]).in_use(), None);

@@ -140,9 +140,9 @@ struct Target {
 }
 
 fn target() -> Result<Target> {
-    // Tuxidroid: what is looked at below are Orchard's releases, which would replace this app.
+    // lineage-orchard: what is looked at below are Orchard's releases, which would replace this app.
     if cfg!(not(test)) {
-        return Err(Error::new(Code::Unsupported, "Tuxidroid does not update itself yet: get the newest from https://github.com/apexsur/tuxidroid/releases"));
+        return Err(Error::new(Code::Unsupported, "This app does not update itself yet: get the newest from https://github.com/apexsur/lineage-orchard/releases"));
     }
     let program = crate::program();
     let asset = asset(program).ok_or_else(|| Error::new(Code::Unsupported, "no build is published for this computer"))?;
@@ -196,7 +196,7 @@ pub fn state() -> State {
 /// what to show, a log line what it found. Nothing for a build that wasn't
 /// published (development).
 pub fn in_background() {
-    // Tuxidroid: the releases this looks at are Orchard's, not this app's.
+    // lineage-orchard: the releases this looks at are Orchard's, not this app's.
     if true || BUILT_FROM.is_none() {
         let _ = writeln!(std::io::stderr(), "update: a development build; no newer release looked for");
         return;
