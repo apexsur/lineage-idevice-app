@@ -352,6 +352,13 @@ pub fn run(app: App, one_app: bool, system: Option<String>, wait_for_start: bool
                     due.push((at(4.), attached(UsbMode::Normal)));
                     due.push((at(5.), Event::IpadosReady { layout: ipados_layout() }));
                 }
+                // ORCHARD_DEMO_ROOM=full|refused: iOS fills an iPhone 5, or
+                // can't make room as it is now.
+                Effect::EnterKdfu { .. } if std::env::var_os("ORCHARD_DEMO_ROOM").is_some() => {
+                    let refused = (std::env::var("ORCHARD_DEMO_ROOM").as_deref() == Ok("refused")).then(|| "iOS is still making room from the last try. Leave the device on and connected for a few minutes, then check again.".to_owned());
+                    due.push((at(1.5), Event::KdfuNeedsRoom { used_mb: 1240, refused }));
+                }
+                Effect::MakeRoom(_) => due.push((at(30.), Event::RoomMade)),
                 Effect::RefreshLayout => due.push((at(1.), Event::IpadosReady { layout: ipados_layout() })),
                 // Renamed: the iPad restarts into normal iPadOS; the round into
                 // DFU mode and the start follow as after Continue.

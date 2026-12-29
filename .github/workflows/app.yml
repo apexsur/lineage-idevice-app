@@ -9,47 +9,42 @@ permissions: {contents: read}
 concurrency: {group: "app-${{ github.ref }}", cancel-in-progress: true}
 env: {CARGO_TERM_COLOR: never, TOOLCHAIN: "1.98.0"}
 jobs:
-  test:
-    runs-on: macos-15-intel   # GitHub is short of arm64 Macs
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install "$TOOLCHAIN" --profile minimal
-      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
-      - run: cargo test --locked -p orchard-flow -p orchard-runtime -p orchard-cache --lib
-  build:
-    runs-on: macos-15-intel   # GitHub is short of arm64 Macs
-    timeout-minutes: 90
-    strategy: {matrix: {target: [aarch64-apple-darwin, x86_64-apple-darwin]}}
-    env: {TARGET: "${{ matrix.target }}", MACOSX_DEPLOYMENT_TARGET: "11.0", ORCHARD_BUILD: "${{ github.sha }}"}
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install "$TOOLCHAIN" --profile minimal && rustup target add "$TARGET" --toolchain "$TOOLCHAIN"
-      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
-        with: {key: "${{ matrix.target }}"}
-      - run: cargo build --locked --release -p orchard-installer-app --bin orchard-app --features gpui/runtime_shaders --target "$TARGET"
-      - run: mv "target/$TARGET/release/orchard-app" "app-$TARGET"
-      - uses: actions/upload-artifact@v4
-        with: {name: "app-${{ matrix.target }}", path: "app-${{ matrix.target }}", retention-days: 3}
-  release:
-    needs: [test, build]
-    runs-on: macos-15-intel   # GitHub is short of arm64 Macs
-    timeout-minutes: 15
+  # One job, so one Mac: GitHub is short of them, and a job that none takes in time fails.
+  # retry.yml starts such a run again.
+  app:
+    runs-on: macos-15-intel
+    timeout-minutes: 150
     permissions: {contents: write}
-    env: {VERSION: "0.1.${{ github.run_number }}", GH_TOKEN: "${{ github.token }}"}
+    env: {MACOSX_DEPLOYMENT_TARGET: "11.0", ORCHARD_BUILD: "${{ github.sha }}", VERSION: "0.1.${{ github.run_number }}"}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: {path: built, merge-multiple: true}
+        with: {persist-credentials: false}
       - run: |
-          lipo -create -output orchard-app built/app-*
+          rustup toolchain install "$TOOLCHAIN" --profile minimal
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain "$TOOLCHAIN"
+      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
+        with: {save-if: "${{ github.ref == 'refs/heads/main' }}"}
+      - name: Test
+        run: cargo test --locked -p orchard-flow -p orchard-runtime -p orchard-cache --lib
+      - name: Build for Apple silicon and Intel
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --locked --release -p orchard-installer-app --bin orchard-app --features gpui/runtime_shaders --target $t
+          done
+      - name: Package
+        run: |
+          lipo -create -output orchard-app target/{aarch64,x86_64}-apple-darwin/release/orchard-app
           mkdir dist && packaging/lineage-idevice/build-macos.sh orchard-app "$VERSION" dist
           mkdir check && ditto -x -k dist/Install-Android-macOS.zip check
           codesign --verify --strict "check/Install Android.app"
-          lipo -archs "check/Install Android.app/Contents/MacOS/lineage-idevice"
+          test "$(lipo -archs "check/Install Android.app/Contents/MacOS/lineage-idevice" | wc -w | tr -d ' ')" = 2
           cd dist && shasum -a 256 Install-Android-macOS.zip | tee SHA256SUMS
-      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - uses: actions/upload-artifact@v4
+        with: {name: Install-Android-macOS, path: dist, retention-days: 7}
+      - name: Publish
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          gh release create "v$VERSION" dist/Install-Android-macOS.zip dist/SHA256SUMS --target "$GITHUB_SHA" --latest \
+          gh release create "v$VERSION" dist/Install-Android-macOS.zip dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "Install Android $VERSION" \
             --notes "For Macs with Apple silicon or Intel. How to open and use it: https://github.com/apexsur/lineage-idevice#install"
