@@ -278,7 +278,10 @@ impl Executor {
                         return;
                     }
                     _ if other_arch() => for_device(&mut board),
-                    Ok(()) => break Event::AssetReady(asset),
+                    Ok(()) => {
+                        orchard_cache::note!("fetch {asset:?}: ready");
+                        break Event::AssetReady(asset);
+                    }
                     Err(e) if matches!(e.code, Code::Network | Code::Io | Code::Timeout) => match waits.next() {
                         Some(&secs) => {
                             orchard_cache::note!("fetch {asset:?}: {e}; again in {secs} s");
@@ -312,7 +315,10 @@ impl Executor {
                 // release is read and before its root is downloaded.
                 let _ = self.events.send(Event::Space(orchard_flow::Space::of(rel.minimum_bytes, rel.recommended_bytes)));
                 self.download(&rel.root_map)?;
-                *ROOT_IMAGE.lock().expect("root image lock") = Some((rel.root.sha256.clone(), 0, rel.root.bytes));
+                // A file on this computer has no download to show the percent of.
+                if !rel.root.url.starts_with("file://") {
+                    *ROOT_IMAGE.lock().expect("root image lock") = Some((rel.root.sha256.clone(), 0, rel.root.bytes));
+                }
                 self.download(&rel.root).map(drop)
             }
             Asset::PlatformLayer => {

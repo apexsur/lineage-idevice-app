@@ -1290,7 +1290,8 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
         });
     let valid = account.valid();
     // The device is ready and a file of the system isn't: Install stays off.
-    let downloading = installer.flow.downloading().is_some();
+    let waiting_for = installer.flow.downloading();
+    let downloading = waiting_for.is_some();
     // What still keeps "Install" off, once the user has typed something.
     // Well past the usual time without the install system: the safety net
     // for anything that didn't report itself (draft copy).
@@ -1301,6 +1302,8 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
         Some(orchard_flow::for_device(&format!("Starting your iPad: attempt {}. The installer keeps trying while it stays in DFU mode.", installer.flow.start_attempt)))
     } else if valid && !ready {
         Some(orchard_flow::for_device("Your iPad is still getting ready."))
+    } else if valid && waiting_for == Some(orchard_flow::Asset::Firmware) {
+        Some(orchard_flow::for_device("Still getting your iPad's own firmware from Apple. This can take several minutes."))
     } else if valid && downloading {
         // With how far it is, while the download says.
         Some(orchard_flow::for_device(&match installer.download_percent {
