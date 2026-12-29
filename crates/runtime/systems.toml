@@ -7,9 +7,9 @@ schema = 1
 [[distribution]]
 id = "lineage-n41"
 name = "LineageOS 19.1"
-repository = "vgs499p/tuxidroid"
+repository = "apexsur/tuxidroid"
 tags = "n41-v"
 channels = [{ name = "stable", orchard = "latest" }]
 architectures = ["armv7"]
-unavailable = { aarch64 = "There is no Android port for this device yet. github.com/vgs499p/tuxidroid says how to make one." }
+unavailable = { aarch64 = "There is no Android port for this device yet. github.com/apexsur/tuxidroid says how to make one." }
 boards = ["n41"]

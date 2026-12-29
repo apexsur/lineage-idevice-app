@@ -142,7 +142,7 @@ struct Target {
 fn target() -> Result<Target> {
     // Tuxidroid: what is looked at below are Orchard's releases, which would replace this app.
     if cfg!(not(test)) {
-        return Err(Error::new(Code::Unsupported, "Tuxidroid does not update itself yet: get the newest from https://github.com/vgs499p/tuxidroid/releases"));
+        return Err(Error::new(Code::Unsupported, "Tuxidroid does not update itself yet: get the newest from https://github.com/apexsur/tuxidroid/releases"));
     }
     let program = crate::program();
     let asset = asset(program).ok_or_else(|| Error::new(Code::Unsupported, "no build is published for this computer"))?;

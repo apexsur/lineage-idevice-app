@@ -12,7 +12,7 @@ cat > "$app/Info.plist" <<X
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>tuxidroid</string>
-<key>CFBundleIdentifier</key><string>io.github.vgs499p.tuxidroid</string>
+<key>CFBundleIdentifier</key><string>io.github.apexsur.tuxidroid</string>
 <key>CFBundleName</key><string>Tuxidroid</string>
 <key>CFBundleDisplayName</key><string>Tuxidroid</string>
 <key>CFBundlePackageType</key><string>APPL</string>

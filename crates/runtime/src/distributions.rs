@@ -131,7 +131,7 @@ fn plain_id(id: &str) -> bool {
 }
 
 /// Tuxidroid's list of Android ports, and the copy built in.
-const LIST: &str = "https://raw.githubusercontent.com/vgs499p/tuxidroid/main/systems.toml";
+const LIST: &str = "https://raw.githubusercontent.com/apexsur/tuxidroid/main/systems.toml";
 pub(crate) const BUILT_IN: &str = include_str!("../systems.toml");
 
 /// Tuxidroid's list.

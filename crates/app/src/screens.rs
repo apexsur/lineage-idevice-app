@@ -810,7 +810,7 @@ fn not_available(device: &Device, not_for: &orchard_flow::NotFor) -> Div {
 }
 
 /// Where the supported devices are listed.
-const SUPPORTED_DEVICES: &str = "https://github.com/vgs499p/tuxidroid/blob/main/docs/devices.md";
+const SUPPORTED_DEVICES: &str = "https://github.com/apexsur/tuxidroid/blob/main/docs/devices.md";
 
 /// 1.8: several devices in DFU.
 /// Every Apple device on USB, by name and what it runs (1.3).
