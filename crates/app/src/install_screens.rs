@@ -1119,6 +1119,40 @@ fn entering_kdfu(installer: &mut Installer, device: &orchard_flow::Device, left:
     column().child(header(title, subtitle, TITLE)).child(steps_natural(steps)).child(crate::details::details(installer, cx))
 }
 
+/// iOS has the whole storage: what making room does, and the approval.
+fn make_room(used_mb: u32, refused: Option<&str>, approved: bool, connected: bool, cx: &mut Context<Installer>) -> Div {
+    if let Some(refused) = refused {
+        return column()
+            .gap(px(22.))
+            .child(header("iOS has no room to give yet", orchard_flow::for_device("Nothing was changed on your iPad."), TITLE))
+            .child(notice(NoticeTone::Warning, "Make some space first", refused.to_owned()))
+            .child(actions().child(gated("room-again", "Check again", connected, Event::Retry, cx)));
+    }
+    let used = format!("iOS and Android share the storage. iOS keeps 3 GB for its apps, photos and data (it uses {:.1} GB now), and {} gets the rest.", f64::from(used_mb) / 1000., sys());
+    column()
+        .gap(px(22.))
+        .child(header("Make room for Android", used, TITLE))
+        .child(notice(
+            NoticeTone::Warning,
+            "Back up first",
+            orchard_flow::for_device("iOS shrinks its own storage and keeps what is on it. If something goes wrong, you may have to restore your iPad with a computer, which erases it and can remove the jailbreak. Undoing this later also takes a restore."),
+        ))
+        .child(approve(approved, cx))
+        .child(actions().child(gated("make-room", "Make room", approved && connected, Event::Continue, cx)))
+}
+
+/// iOS shrinks its storage.
+fn making_room(installer: &mut Installer, cx: &mut Context<Installer>) -> Div {
+    const STEPS: &[Step] = &[
+        Step { parts: &[Part::Text("Leave it connected, and don't use it or turn it off")], duration: None },
+        Step { parts: &[Part::Text("This can take several minutes. This window moves on by itself.")], duration: None },
+    ];
+    column()
+        .child(header("Making room for Android", "iOS moves its files together and shrinks its storage to 3 GB.", TITLE))
+        .child(steps_natural(STEPS))
+        .child(crate::details::details(installer, cx))
+}
+
 /// iOS's root password, for the sign-in over the cable that starts
 /// kloader. It goes only to the device.
 fn kdfu_password(installer: &Installer, problem: Option<&str>, ready: bool, cx: &mut Context<Installer>) -> Div {
@@ -1871,6 +1905,11 @@ pub fn text_column(installer: &mut Installer, cx: &mut Context<Installer>) -> Op
             let connected = matches!(installer.flow.at, Some((_, orchard_flow::UsbMode::Normal)));
             kdfu_password(installer, problem.as_deref(), !password.is_empty() && connected, cx).into_any_element()
         }
+        State::MakeRoom { used_mb, refused, approved, .. } => {
+            let connected = matches!(installer.flow.at, Some((_, orchard_flow::UsbMode::Normal)));
+            make_room(*used_mb, refused.as_deref(), *approved, connected, cx).into_any_element()
+        }
+        State::MakingRoom { .. } => making_room(installer, cx).into_any_element(),
         State::ChooseSplit { layout, omarchy_gb, approved, .. } => {
             installer.layout = Some(layout.clone());
             let seconds = installer.seconds();

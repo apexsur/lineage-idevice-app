@@ -10,7 +10,7 @@ concurrency: {group: "app-${{ github.ref }}", cancel-in-progress: true}
 env: {CARGO_TERM_COLOR: never, TOOLCHAIN: "1.98.0"}
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-15-intel   # GitHub is short of arm64 Macs
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +18,7 @@ jobs:
       - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
       - run: cargo test --locked -p orchard-flow -p orchard-runtime -p orchard-cache --lib
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel   # GitHub is short of arm64 Macs
     timeout-minutes: 90
     strategy: {matrix: {target: [aarch64-apple-darwin, x86_64-apple-darwin]}}
     env: {TARGET: "${{ matrix.target }}", MACOSX_DEPLOYMENT_TARGET: "11.0", ORCHARD_BUILD: "${{ github.sha }}"}
@@ -33,7 +33,7 @@ jobs:
         with: {name: "app-${{ matrix.target }}", path: "app-${{ matrix.target }}", retention-days: 3}
   release:
     needs: [test, build]
-    runs-on: macos-15
+    runs-on: macos-15-intel   # GitHub is short of arm64 Macs
     timeout-minutes: 15
     permissions: {contents: write}
     env: {VERSION: "0.1.${{ github.run_number }}", GH_TOKEN: "${{ github.token }}"}

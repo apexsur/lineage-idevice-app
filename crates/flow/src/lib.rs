@@ -939,6 +939,11 @@ pub enum State {
     /// iOS's root password, for the sign-in over the cable ("alpine" unless
     /// it was changed). `problem`: why the last one was not taken.
     KdfuPassword { device: Device, why: Again, password: Secret, problem: Option<String> },
+    /// iOS still has the whole storage: before kDFU it has to make room for
+    /// the install, which the user approves. `refused`: why it can't yet.
+    MakeRoom { device: Device, why: Again, used_mb: u32, refused: Option<String>, approved: bool },
+    /// iOS makes the room; then the device goes on into kDFU.
+    MakingRoom { device: Device, why: Again },
     // Install
     CreateAccount {
         device: Device,
@@ -1218,6 +1223,11 @@ pub enum Event {
     KdfuNeedsPassword,
     /// iOS didn't take the password, with why.
     KdfuRefused(String),
+    /// iOS has the whole storage and uses `used_mb` of it. `refused`: why
+    /// it can't make room as it is.
+    KdfuNeedsRoom { used_mb: u32, refused: Option<String> },
+    /// iOS made room and checked it; kDFU is next.
+    RoomMade,
     /// kloader runs on the device: it leaves iOS within seconds.
     KdfuLaunched,
     /// Getting kloader going didn't work, with why.
@@ -1291,6 +1301,9 @@ pub enum Effect {
     /// kDFU. `password`: iOS's root password the user typed; None: a key of
     /// ours, else the password given earlier (the command line's).
     EnterKdfu { id: DeviceId, password: Option<Secret> },
+    /// The same, with the user's approval that iOS shrinks its own storage
+    /// first.
+    MakeRoom(DeviceId),
 }
 
 /// The whole state: the flow's screen state and the asset lane.
@@ -1712,6 +1725,7 @@ impl Flow {
                     | WaitPwned { .. }
                     | EnteringKdfu { .. }
                     | KdfuPassword { .. }
+                    | MakeRoom { .. }
                     | NotPrepared { .. }
                     | InstallFailed { .. }
                     | CreateAccount { env: None, .. }
@@ -3348,6 +3362,8 @@ impl State {
             | DownloadSteps { device }
             | EnteringKdfu { device, .. }
             | KdfuPassword { device, .. }
+            | MakeRoom { device, .. }
+            | MakingRoom { device, .. }
             | CreateAccount { device, .. }
             | ConfirmErase { device, .. }
             | NotPrepared { device, .. }
@@ -3793,6 +3809,24 @@ fn update_plain(app: App, ctx: &Ctx, state: State, event: Event) -> (State, Vec<
             let problem = "It didn't show up in kDFU mode in time.".to_owned();
             (S::EnteringKdfu { device, why, left, problem: Some(problem) }, none())
         }
+        // Room for the install: iOS shrinks its own storage, once the user
+        // approved it. Nothing is written before that.
+        (S::EnteringKdfu { device, why, .. }, E::KdfuNeedsRoom { used_mb, refused }) => (S::MakeRoom { device, why, used_mb, refused, approved: false }, none()),
+        (S::MakeRoom { device, why, used_mb, refused: None, .. }, E::Approve(approved)) => (S::MakeRoom { device, why, used_mb, refused: None, approved }, none()),
+        (S::MakeRoom { device, why, refused: None, approved: true, .. }, E::Continue) if ctx.at == Some(UsbMode::Normal) => {
+            let id = device.id.clone();
+            (S::MakingRoom { device, why }, vec![Effect::MakeRoom(id)])
+        }
+        // Checked again, after the user deleted something.
+        (S::MakeRoom { device, why, refused: Some(_), .. }, E::Retry) if ctx.at == Some(UsbMode::Normal) => enter_kdfu(device, why),
+        (S::MakeRoom { device, .. }, E::Cancel) => start_over(device, ctx.at),
+        (S::MakeRoom { device: d, why, used_mb, refused, approved }, E::Attached { device, .. }) if d.id == device.id => {
+            (S::MakeRoom { device: carried(&d, device), why, used_mb, refused, approved }, none())
+        }
+        (S::MakingRoom { device, why }, E::RoomMade) => (S::EnteringKdfu { device, why, left: false, problem: None }, none()),
+        (S::MakingRoom { device, why }, E::KdfuNeedsRoom { used_mb, refused }) => (S::MakeRoom { device, why, used_mb, refused, approved: false }, none()),
+        (S::MakingRoom { device, why }, E::KdfuFailed(problem)) => (S::EnteringKdfu { device, why, left: false, problem: Some(problem) }, none()),
+        (S::MakingRoom { device: d, why }, E::Attached { device, .. }) if d.id == device.id => (S::MakingRoom { device: carried(&d, device), why }, none()),
         // Again, from iOS: the device must be running it.
         (S::EnteringKdfu { device, why, problem: Some(_), .. }, E::Retry) if ctx.at == Some(UsbMode::Normal) => enter_kdfu(device, why),
         (S::EnteringKdfu { device, .. } | S::KdfuPassword { device, .. }, E::Cancel) => start_over(device, ctx.at),

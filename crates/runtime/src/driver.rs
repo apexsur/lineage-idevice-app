@@ -542,6 +542,7 @@ impl<O: Observer> Driver<O> {
                     | Effect::InstallHelperAgain(_)
                     | Effect::RemoveHelper(_)
                     | Effect::EnterKdfu { .. }
+                    | Effect::MakeRoom(_)
             );
             if acts_on_device && refused {
                 self.observer.problem(&format!("device lock: skipped {effect:?}"));
@@ -713,7 +714,10 @@ impl<O: Observer> Driver<O> {
                 Effect::RestartLinuxIntoRecovery(id) => restart_linux(self.cache.clone(), self.linux_at.get(&id).cloned(), self.events.clone()),
                 // kDFU from the device's own iOS: kloader over SSH, on a
                 // thread of its own; the flow waits for kDFU on USB.
-                Effect::EnterKdfu { ref id, ref password } => {
+                Effect::EnterKdfu { ref id, .. } | Effect::MakeRoom(ref id) => {
+                    // The approval is for this one try.
+                    let approved = matches!(effect, Effect::MakeRoom(_));
+                    let password = if let Effect::EnterKdfu { password, .. } = &effect { password.clone() } else { None };
                     let (udid, board) = (self.udids.get(id).cloned(), next.state.device().map(|d| d.board.clone()));
                     let ecid = id.0.clone();
                     // Into DFU mode only (`orchard dfu enter`, `run`,
@@ -721,7 +725,7 @@ impl<O: Observer> Driver<O> {
                     // entries, so any m1n1 that starts on the board will do.
                     let launches = self.app == App::Launcher && !next.options.stop_in_dfu;
                     let purpose = if launches { crate::ibss::ArmUse::Launch } else { crate::ibss::ArmUse::Install };
-                    let (executor, events, password) = (self.executor.clone(), self.events.clone(), password.clone());
+                    let (executor, events) = (self.executor.clone(), self.events.clone());
                     std::thread::spawn(move || {
                         let (Some(udid), Some(board)) = (udid, board) else {
                             let _ = events.send(Event::KdfuFailed("the device is not known to usbmuxd".into()));
@@ -734,12 +738,17 @@ impl<O: Observer> Driver<O> {
                             lines.push(step.to_owned());
                             let _ = events.send(Event::StartLog("kloader".into(), lines.clone()));
                         };
-                        let outcome = crate::kloader::enter(&executor, &udid, &board, &ecid, purpose, password.map(|p| p.expose().to_owned()), &say);
+                        let made = || {
+                            let _ = events.send(Event::RoomMade);
+                        };
+                        let room = crate::kloader::Room { approved, made: &made };
+                        let outcome = crate::kloader::enter(&executor, &udid, &board, &ecid, purpose, password.map(|p| p.expose().to_owned()), &room, &say);
                         orchard_cache::note!("{} kdfu: {outcome:?}", crate::install::stamp());
                         let _ = events.send(match outcome {
                             crate::kloader::Outcome::Launched => Event::KdfuLaunched,
                             crate::kloader::Outcome::NeedsPassword => Event::KdfuNeedsPassword,
                             crate::kloader::Outcome::Refused(why) => Event::KdfuRefused(why),
+                            crate::kloader::Outcome::NeedsRoom { used_mb, refused } => Event::KdfuNeedsRoom { used_mb, refused },
                             crate::kloader::Outcome::Failed(why) => Event::KdfuFailed(why),
                         });
                     });

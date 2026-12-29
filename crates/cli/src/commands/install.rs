@@ -2305,6 +2305,12 @@ impl Shared {
                 send(Event::EditIosPassword(password.into()));
                 send(Event::Continue);
             }
+            State::MakeRoom { refused, .. } => {
+                let why = refused.clone().unwrap_or_else(|| "iOS's Data takes the whole flash; run the install again with --split to shrink it to 3 GiB first".to_owned());
+                out.term.live(None);
+                out.fail(&why);
+                return Some(finish(out, Exit::Failed, "needs-room", &why));
+            }
             _ => {}
         }
         None
@@ -3230,7 +3236,7 @@ pub fn install(global: &Global, args: &InstallArgs) -> ExitCode {
                 }
             }
             State::Restarting { slow, .. } => shared.restarting(&mut out, *slow, first),
-            State::EnteringKdfu { .. } | State::KdfuPassword { .. } => {
+            State::EnteringKdfu { .. } | State::KdfuPassword { .. } | State::MakeRoom { .. } | State::MakingRoom { .. } => {
                 if let Some(code) = shared.kdfu(&mut out, &flow.state, &flow.start_log, first, &send) {
                     return code;
                 }
@@ -4791,7 +4797,7 @@ pub fn launch(global: &Global, args: &LaunchArgs) -> ExitCode {
             State::Restarting { slow, .. } => shared.restarting(&mut out, *slow, first),
             // Getting there is the person's: launch only waits, up to
             // ORCHARD_PWNED_DFU_SECONDS, or not at all with --no-wait.
-            State::EnteringKdfu { .. } | State::KdfuPassword { .. } => {
+            State::EnteringKdfu { .. } | State::KdfuPassword { .. } | State::MakeRoom { .. } | State::MakingRoom { .. } => {
                 if let Some(code) = shared.kdfu(&mut out, &flow.state, &flow.start_log, first, &send) {
                     return code;
                 }
@@ -4973,7 +4979,7 @@ pub(crate) fn guide_to_dfu(global: &Global, wait: u64, kloader: bool) -> (bool, 
             }
             State::Restarting { slow, .. } => shared.restarting(&mut out, *slow, first),
             State::DfuAgain { device, why, .. } => shared.dfu_again(&mut out, &flow, device, *why, "", wait, first),
-            State::EnteringKdfu { .. } | State::KdfuPassword { .. } => {
+            State::EnteringKdfu { .. } | State::KdfuPassword { .. } | State::MakeRoom { .. } | State::MakingRoom { .. } => {
                 if let Some(code) = shared.kdfu(&mut out, &flow.state, &flow.start_log, first, &send) {
                     return (false, code);
                 }

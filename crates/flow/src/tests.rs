@@ -4261,3 +4261,40 @@ fn secrets_never_show_in_a_formatted_effect_state_or_event() {
     assert_eq!(said[0], "SignIn { apple_id: (hidden), password: (hidden) }");
     assert!(said[3].contains("username: \"me\""), "{}", said[3]);
 }
+
+#[test]
+fn a_phone_ios_fills_makes_room_only_after_the_approval() {
+    let phone = n42();
+    let room = |refused: Option<&str>, approved| State::MakeRoom { device: phone.clone(), why: Again::Install, used_mb: 1500, refused: refused.map(str::to_owned), approved };
+    let (s, e) = update_with(App::Installer, &at_ios(), entering(phone.clone()), Event::KdfuNeedsRoom { used_mb: 1500, refused: None });
+    assert!(e.is_empty() && s == room(None, false), "{s:?}");
+    assert_eq!(kind(App::Installer, &s), ScreenKind::MakeRoom);
+    // Not approved, or the phone away: nothing starts.
+    let (s, e) = update_with(App::Installer, &at_ios(), s, Event::Continue);
+    assert!(e.is_empty() && s == room(None, false));
+    let (s, _) = update_with(App::Installer, &at_ios(), s, Event::Approve(true));
+    let (s, e) = update_with(App::Installer, &Ctx::default(), s, Event::Continue);
+    assert!(e.is_empty() && s == room(None, true));
+    let (making, e) = update_with(App::Installer, &at_ios(), s, Event::Continue);
+    assert_eq!(e, vec![Effect::MakeRoom(phone.id.clone())]);
+    assert_eq!(making, State::MakingRoom { device: phone.clone(), why: Again::Install });
+    assert_eq!(crate::timer(&making), None, "it may take long");
+    // A second press or a lost cable starts nothing more.
+    let (same, e) = update_with(App::Installer, &at_ios(), making.clone(), Event::Continue);
+    assert!(e.is_empty() && same == making);
+    let (same, e) = update_with(App::Installer, &at_ios(), making.clone(), Event::Detached { id: phone.id.clone() });
+    assert!(e.is_empty() && same == making);
+    // Made: on into kDFU, which the same try goes on to. Failed: says why.
+    let (s, e) = update_with(App::Installer, &at_ios(), making.clone(), Event::RoomMade);
+    assert!(e.is_empty() && s == entering(phone.clone()));
+    let (s, _) = update_with(App::Installer, &at_ios(), making, Event::KdfuFailed("not verified".into()));
+    assert_eq!(kind(App::Installer, &s), ScreenKind::KdfuFailed);
+    // Too full: no approval is taken; checked again from the start.
+    let full = room(Some("iOS uses 5.0 GB"), false);
+    let (s, _) = update_with(App::Installer, &at_ios(), full.clone(), Event::Approve(true));
+    assert_eq!(s, full);
+    let (s, e) = update_with(App::Installer, &at_ios(), s, Event::Continue);
+    assert!(e.is_empty() && s == full);
+    let (s, e) = update_with(App::Installer, &at_ios(), s, Event::Retry);
+    assert_eq!((s, e), (entering(phone.clone()), vec![Effect::EnterKdfu { id: phone.id.clone(), password: None }]));
+}

@@ -108,6 +108,9 @@ pub enum ScreenKind {
     KdfuFailed,
     /// iOS's root password, for the sign-in over the cable.
     KdfuPassword,
+    /// iOS has the whole storage: what making room does, and the approval.
+    MakeRoom,
+    MakingRoom,
     CreateAccount,
     ConfirmErase,
     NotPrepared,
@@ -268,6 +271,8 @@ fn view_state(app: App, options: &rules::Options, state: &State) -> (DeviceView,
         S::EnteringKdfu { left: true, .. } => (DeviceView { rings: true, ..off(m) }, ScreenKind::EnteringKdfu),
         S::EnteringKdfu { .. } => (lit(m, G::Spinner), ScreenKind::EnteringKdfu),
         S::KdfuPassword { .. } => (lit(m, G::Check), ScreenKind::KdfuPassword),
+        S::MakeRoom { .. } => (lit(m, G::Check), ScreenKind::MakeRoom),
+        S::MakingRoom { .. } => (lit(m, G::Spinner), ScreenKind::MakingRoom),
         // Busy while the install system starts; then just on, waiting for
         // the user (the form says when it's ready).
         S::CreateAccount { env: None, .. } => (lit(m, G::Spinner), ScreenKind::CreateAccount),

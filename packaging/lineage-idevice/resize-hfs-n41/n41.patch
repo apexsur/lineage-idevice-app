@@ -1,0 +1,288 @@
+diff --git a/device/ios8-n42/build.sh b/device/ios8-n42/build.sh
+index 4cbca36..c922fa0 100755
+--- a/device/ios8-n42/build.sh
++++ b/device/ios8-n42/build.sh
+@@ -1,34 +1,38 @@
+ #!/bin/sh
+ # SPDX-License-Identifier: MIT
+ # Build resize-hfs-n42 for the iPhone 5 (armv7, iOS 8.4.1 12H321) and the host dry run.
++# "build.sh n41" builds resize-hfs-n41 for the iPhone 5 GSM. Without an iPhoneOS SDK the headers come from
++# the Mac's, whose C library headers are the same for the few calls made here.
+ # iOS 8 accepts only SHA-1 code directories, so the binary is signed with ldid -Hsha1
+ # (as scripts/a6/build-n42tool.sh in linux-a9 does for kloader-class tools).
+ set -eu
+ src=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+ build="$src/.build"
++tool=resize-hfs-n42 profile=
++if [ "${1:-}" = n41 ]; then tool=resize-hfs-n41 profile=-DRESIZE_HFS_N41; fi
+ mkdir -p "$build"
+-sdk=$(xcrun --sdk iphoneos --show-sdk-path)
++sdk=$(xcrun --sdk iphoneos --show-sdk-path 2>/dev/null || xcrun --sdk macosx --show-sdk-path)
+ set --
+ for unit in "$src/n42_layout.c" "$src/n42_darwin.c" "$src/n42_cli.c" \
+             "$src/../ios9/mounted_darwin.c" "$src/../ios9/resize_hfs_device.c"; do
+     obj="$build/$(basename "$unit" .c).o"
+     # -marm: Xcode's linker writes LC_MAIN without the Thumb bit on armv7.
+     xcrun clang -target armv7-apple-ios8.0 -isysroot "$sdk" -marm -Os -std=c11 -fno-builtin \
+-        -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -Wall -Wextra -Werror -DRESIZE_HFS_DATA_CLI \
++        -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -Wall -Wextra -Werror -Wno-incompatible-sysroot -DRESIZE_HFS_DATA_CLI $profile \
+         -c "$unit" -o "$obj"
+     set -- "$@" "$obj"
+ done
+-bin="$build/resize-hfs-n42.tmp"
++bin="$build/$tool.tmp"
+ xcrun clang -target armv7-apple-ios8.0 -isysroot "$sdk" -nostdlib "$@" \
+     "$src/libSystem-armv7.tbd" "$src/IOKit-armv7.tbd" "$src/CoreFoundation-armv7.tbd" -o "$bin"
+-ldid -Hsha1 -Ica.resize-hfs.n42 -S "$bin"
++ldid -Hsha1 "-Ica.resize-hfs.${tool##*-}" -S "$bin"
+ # Every import must come from libSystem, IOKit or CoreFoundation as iOS 8 ships them.
+ otool -L "$bin"
+ nm -u "$bin" | tr '\n' ' '; echo
+ entry=$(otool -l "$bin" | awk '/entryoff/ {print $2}')
+ [ $((entry & 1)) = 0 ] || { echo "error: odd LC_MAIN entry" >&2; exit 1; }
+ chmod 755 "$bin"
+-mv -f "$bin" "$build/resize-hfs-n42"
+-xcrun clang -std=c11 -O1 -Wall -Wextra -Werror -o "$build/host-dryrun" "$src/host_dryrun.c" "$src/n42_layout.c"
+-shasum -a 256 "$build/resize-hfs-n42" "$build/host-dryrun"
+-echo "Signed ARMv7 iOS 8 helper: $build/resize-hfs-n42"
++mv -f "$bin" "$build/$tool"
++xcrun clang -std=c11 -O1 -Wall -Wextra -Werror $profile -o "$build/host-dryrun" "$src/host_dryrun.c" "$src/n42_layout.c"
++shasum -a 256 "$build/$tool" "$build/host-dryrun"
++echo "Signed ARMv7 iOS 8 helper: $build/$tool"
+diff --git a/device/ios8-n42/n42.h b/device/ios8-n42/n42.h
+index c4b83c2..7c96e4d 100644
+--- a/device/ios8-n42/n42.h
++++ b/device/ios8-n42/n42.h
+@@ -6,7 +6,15 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++// Built with -DRESIZE_HFS_N41 for the iPhone 5 GSM (iPhone5,1, N41): the same iOS build, flash
++// size, chunks and end of Data, but a System 240 KiB smaller, so Data begins earlier. The numbers
++// are those of one N41's table as Apple's restore left it (read on 2026-12-20). That build can
++// shrink Data but not release its tail: Orchard's install system does that from Linux.
++#ifdef RESIZE_HFS_N41
++#define N42_MODEL "iPhone5,1"
++#else
+ #define N42_MODEL "iPhone5,2"
++#endif
+ #define N42_BUILD "12H321"
+ #define N42_MEDIA_BYTES UINT64_C(16000000000)      // LwVM header media size
+ #define N42_CHUNK_BYTES (UINT64_C(16) << 20)       // LwVM allocation chunk
+@@ -15,9 +23,15 @@
+ #define N42_BLOCK_SHIFT 12u
+ #define N42_FIRST_BYTE UINT64_C(24576)             // first virtual byte after the fake GPT
+ #define N42_SYSTEM_BEGIN N42_FIRST_BYTE
++#ifdef RESIZE_HFS_N41
++#define N42_SYSTEM_BYTES UINT64_C(2384003072)
++#define N42_DATA_BEGIN UINT64_C(2384027648)
++#define N42_DATA_BYTES UINT64_C(13470466048)       // Data partition and HFSX before any change
++#else
+ #define N42_SYSTEM_BYTES UINT64_C(2384248832)
+ #define N42_DATA_BEGIN UINT64_C(2384273408)
+ #define N42_DATA_BYTES UINT64_C(13470220288)       // Data partition and HFSX before any change
++#endif
+ #define N42_DATA_ATTRIBUTES UINT64_C(0x3000000000000)
+ #define N42_MIN_TARGET (UINT64_C(1) << 30)
+ #define N42_MIN_HEADROOM (UINT64_C(256) << 20)     // free bytes left in Data after the shrink
+diff --git a/device/ios8-n42/n42_cli.c b/device/ios8-n42/n42_cli.c
+index 7fcaa41..96c3161 100644
+--- a/device/ios8-n42/n42_cli.c
++++ b/device/ios8-n42/n42_cli.c
+@@ -233,6 +233,7 @@ static int spawn_worker(char *exe, char **env, char *const args[], int close1, i
+     return w == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+ }
+ 
++#ifndef RESIZE_HFS_N41
+ static int release_once(struct ctx *c, const char *wanted) {
+     struct receipt rs;
+     if (!observe(c, 0) || c->state != N42_SHRUNK || strcmp(wanted, c->release_id) ||
+@@ -291,6 +292,7 @@ static int release_once(struct ctx *c, const char *wanted) {
+     if (close(fd)) ok = 0;
+     return ok;
+ }
++#endif
+ 
+ static int cmd_verify(struct ctx *c, const char *step, const char *wanted) {
+     struct receipt r;
+@@ -376,6 +378,12 @@ int main(int argc, char **argv, char **env) {
+     if (argc == 2 && !strcmp(argv[1], "inspect")) return cmd_inspect() ? 0 : 1;
+     struct ctx c = {.mount_fd = -1, .dir = -1};
+     const char *action = argc > 1 ? argv[1] : "";
++#ifdef RESIZE_HFS_N41
++    if (!strcmp(action, "release") || !strcmp(action, "_release") || !strcmp(action, "release-probe")) {
++        fputs("This build does not release Data's tail: the install system does.\n", stderr);
++        return 2;
++    }
++#endif
+     const char *id = NULL;
+     int sized = argc >= 4 && !strcmp(argv[2], "--data-size");
+     if (sized && !parse_size(argv[3], &c.target)) { fputs(usage, stderr); return 2; }
+@@ -413,10 +421,12 @@ int main(int argc, char **argv, char **env) {
+                (long long)e.copies_per_unit, (long long)e.copy_size, (long long)e.capacity,
+                (long long)e.generation, (long long)e.group_index, (long long)e.formatted, e.disk0_class,
+                ok ? "true" : "false", why ? why : "");
++#ifndef RESIZE_HFS_N41
+     } else if (!strcmp(action, "release-probe")) {
+         int e = 0;
+         ok = n42_probe_writer(&e);
+         printf("{\"schemaVersion\":1,\"sharedWriterOpen\":%s,\"openErrno\":%d}\n", ok ? "true" : "false", e);
++#endif
+     } else {
+         c.dir = n42_open_state_directory();
+         struct stat home, mount;
+@@ -434,7 +444,9 @@ int main(int argc, char **argv, char **env) {
+         } else if (!strcmp(action, "_shrink")) {
+             ok = shrink_once(&c, id);
+         } else if (!strcmp(action, "_release")) {
++#ifndef RESIZE_HFS_N41
+             ok = release_once(&c, id);
++#endif
+         } else if (!strcmp(action, "verify-shrink")) {
+             ok = cmd_verify(&c, "shrink", id);
+         } else if (!strcmp(action, "verify-release")) {
+diff --git a/device/ios8-n42/n42_darwin.c b/device/ios8-n42/n42_darwin.c
+index 39301ca..eecb507 100644
+--- a/device/ios8-n42/n42_darwin.c
++++ b/device/ios8-n42/n42_darwin.c
+@@ -20,6 +20,11 @@ int ffsctl(int, unsigned long, void *, unsigned int);
+ // switch sees IOCBASECMD() of it, 0x80006802 (jump-table index 0 at 0x80217702).
+ #define HFS_RESIZE _IOW('h', 2, uint64_t)
+ _Static_assert(HFS_RESIZE == 0x80086802UL && sizeof(off_t) == 8, "Unexpected iOS 8 HFS ABI");
++// ARMv7 iOS: 64-bit inode numbers only. Any other headers would read the wrong fields.
++_Static_assert(sizeof(struct stat) == 108 && offsetof(struct stat, st_uid) == 16 &&
++               offsetof(struct stat, st_size) == 60, "Unexpected struct stat");
++_Static_assert(sizeof(struct statfs) == 2168 && offsetof(struct statfs, f_blocks) == 8 &&
++               offsetof(struct statfs, f_fsid) == 48 && offsetof(struct statfs, f_mntonname) == 88, "Unexpected struct statfs");
+ #define DKIOCGETBLOCKSIZE _IOR('d', 24, uint32_t)
+ #define DKIOCGETBLOCKCOUNT _IOR('d', 25, uint64_t)
+ 
+@@ -155,6 +160,7 @@ int n42_read_gpt(unsigned char gpt[N42_GPT_BYTES]) {
+     return ok;
+ }
+ 
++#ifndef RESIZE_HFS_N41   // that build has no code that writes the partition table
+ // Admission only: a shared-lock writer open of the LwVM media and an immediate
+ // close. IOMedia (0x8072dbf4) admits RW|shared against the GUID scheme's
+ // RW|shared; a plain RW open is refused while System and Data are mounted.
+@@ -199,6 +205,7 @@ int n42_stage_release(const unsigned char rewrite[2 * N42_BLOCK], struct n42_rel
+ void n42_close_release(int fd, struct n42_release_io *io) {
+     if (fd >= 0 && close(fd)) io->close_errno = errno ? errno : EIO;
+ }
++#endif
+ 
+ // --- AppleEffaceableStorage geometry and generation (registry, read-only) -------
+ // 12H321 AppleEffaceableStorage (kext 0x80a69000) publishes GroupCount,
+diff --git a/device/ios8-n42/n42_layout.c b/device/ios8-n42/n42_layout.c
+index ec32def..3a4da8c 100644
+--- a/device/ios8-n42/n42_layout.c
++++ b/device/ios8-n42/n42_layout.c
+@@ -187,7 +187,28 @@ enum n42_state n42_check(const struct n42_snapshot *s, uint64_t target, const ch
+     return check(s, target, 2, why);
+ }
+ 
++#ifdef RESIZE_HFS_N41
++// The N41's plan only has to tell whether room was made before, by whatever tool and to whatever
++// size, with or without Linux behind Data: nothing is written then. Data's entry, its filesystem
++// and its identity still have to agree.
++static int room_made(const struct n42_snapshot *s) {
++    const unsigned char *h = s->h.primary, *system = h + 0x200, *data = h + 0x280;
++    uint64_t bytes = n42_lwvm_data_bytes(h);
++    return !memcmp(h, s->h.backup, N42_BLOCK) && !memcmp(h, lwvm_magic, 16) &&
++        n42_le(h + 32, 8) == N42_MEDIA_BYTES && n42_le(h + 40, 4) >= 2 && n42_le(h + 40, 4) <= 8 &&
++        n42_le(h + 44, 4) == n42_lwvm_crc(h) &&
++        descriptor(system, hfs_type, "System", N42_SYSTEM_BEGIN, N42_SYSTEM_BYTES, 0) &&
++        bytes < N42_DATA_BYTES &&
++        descriptor(data, hfs_type, "Data", N42_DATA_BEGIN, bytes, N42_DATA_ATTRIBUTES) &&
++        s->filesystem_bytes == bytes && hfs_copy(s->h.hfs, s->h.hfs, bytes) &&
++        hfs_copy(s->h.fs_alternate, s->h.hfs, bytes);
++}
++#endif
++
+ enum n42_state n42_check_plan(const struct n42_snapshot *s, uint64_t target, const char **why) {
++#ifdef RESIZE_HFS_N41
++    if (room_made(s)) return N42_RELEASED;
++#endif
+     unsigned partitions = n42_le(s->h.primary + 40, 4) == 4 ? 4 : 2;
+     return check(s, target, partitions, why);
+ }
+diff --git a/device/ios8-n42/test_n41.c b/device/ios8-n42/test_n41.c
+new file mode 100644
+index 0000000..bc48344
+--- /dev/null
++++ b/device/ios8-n42/test_n41.c
+@@ -0,0 +1,74 @@
++// SPDX-License-Identifier: MIT
++// The iPhone 5 GSM (N41) profile on saved headers: test-n41 ORIGINAL RELEASED INSTALLED...
++#include "n42.h"
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++
++static void put_be32(unsigned char *p, uint32_t v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
++static void volume(struct n42_snapshot *s, uint64_t bytes, uint64_t used) {
++    unsigned char *h = s->h.hfs;
++    memset(h, 0, 512);
++    h[0] = 'H'; h[1] = 'X'; h[3] = 5; h[4] = 0x40; h[6] = 0x20; h[104] = 1;
++    put_be32(h + 40, N42_BLOCK); put_be32(h + 44, bytes / N42_BLOCK); put_be32(h + 48, (bytes - used) / N42_BLOCK);
++    memcpy(s->h.fs_alternate, h, 512); memcpy(s->h.provider_alternate, h, 512);
++    s->filesystem_bytes = bytes; s->free_bytes = s->avail_bytes = bytes - used;
++}
++static void load(struct n42_snapshot *s, const char *path) {
++    memset(s, 0, sizeof(*s));
++    FILE *f = fopen(path, "rb");
++    assert(f && fread(s->h.primary, 1, N42_BLOCK, f) == N42_BLOCK && !fclose(f));
++    memcpy(s->h.backup, s->h.primary, N42_BLOCK);
++    s->provider_bytes = n42_lwvm_data_bytes(s->h.primary);
++    volume(s, s->provider_bytes, UINT64_C(1) << 30);
++}
++static void seal(struct n42_snapshot *s) {
++    n42_put_le(s->h.primary + 44, n42_lwvm_crc(s->h.primary), 4);
++    memcpy(s->h.backup, s->h.primary, N42_BLOCK);
++}
++
++int main(int argc, char **argv) {
++    const uint64_t target = UINT64_C(3) << 30;
++    const char *why = NULL;
++    assert(argc >= 4);
++    struct n42_snapshot original, released, s;
++    load(&original, argv[1]); load(&released, argv[2]);
++    assert(original.provider_bytes == N42_DATA_BYTES);
++    assert(n42_check(&original, target, &why) == N42_ORIGINAL && n42_check_plan(&original, target, &why) == N42_ORIGINAL);
++    // What iOS leaves after the shrink, and what the installer writes after it.
++    s = original; volume(&s, target, UINT64_C(1) << 30);
++    assert(n42_check(&s, target, &why) == N42_SHRUNK && n42_check_plan(&s, target, &why) == N42_SHRUNK);
++    unsigned char after[N42_BLOCK];
++    assert(n42_release_header(original.h.primary, target, after, &why));
++    assert(n42_le(after + 0x280 + 40, 8) == n42_le(released.h.primary + 0x280 + 40, 8));
++    assert(n42_check_plan(&released, target, &why) == N42_RELEASED);
++    // Room made before: with Linux behind Data, of any size. Only the read-only plan takes it.
++    for (int i = 3; i < argc; ++i) {
++        load(&s, argv[i]);
++        assert(n42_check_plan(&s, target, &why) == N42_RELEASED);
++        assert(n42_check(&s, target, &why) == N42_INVALID);
++        // Data's filesystem and entry disagree: never "released".
++        s.filesystem_bytes += N42_BLOCK;
++        assert(n42_check_plan(&s, target, &why) == N42_INVALID);
++    }
++    // Every single damaged byte of the original table is refused, resealed or not.
++    unsigned refused = 0, kept = 0;
++    for (size_t i = 0; i < N42_BLOCK; ++i) {
++        s = original; s.h.primary[i] ^= 0x41;
++        assert(n42_check_plan(&s, target, &why) == N42_INVALID);          // the copies differ
++        memcpy(s.h.backup, s.h.primary, N42_BLOCK);
++        assert(n42_check_plan(&s, target, &why) == N42_INVALID);          // the checksum differs
++        seal(&s);
++        if (n42_check(&s, target, &why) == N42_INVALID) ++refused;
++        else {                                                            // only identities may change
++            assert(i >= 16 && i < 0x2a0 && (i < 32 || (i >= 44 && i < 48) || (i >= 0x210 && i < 0x220) || i >= 0x290));
++            ++kept;
++        }
++    }
++    // Too full, and sizes that aren't whole chunks.
++    assert(n42_target_ok(target, target - N42_MIN_HEADROOM, &why));
++    assert(!n42_target_ok(target, target - N42_MIN_HEADROOM + 1, &why));
++    assert(!n42_target_ok(target + N42_BLOCK, 0, &why) && !n42_target_ok(N42_DATA_BYTES, 0, &why));
++    printf("N41 saved-header tests passed (%u damaged tables refused, %u identity bytes free)\n", refused, kept);
++    return 0;
++}

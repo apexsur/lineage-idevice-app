@@ -67,6 +67,19 @@ pub const DEFAULT_PASSWORD: &str = "alpine";
 const EMBEDDED: &[u8] = include_bytes!("../assets/kloader-armv7-ios");
 pub const EMBEDDED_SHA256: &str = "8f838261f82efdacf88784dee23d60cd51683d7a23f4568517590389a9f16d4f";
 
+/// The iPhone 5 GSM's resize helper: shaynelegault/resize-hfs's helper for
+/// the iPhone 5 (its pull request 2, MIT) with this model's numbers, as
+/// packaging/lineage-idevice/resize-hfs-n41 builds it. It can shrink Data's
+/// filesystem through iOS and has no code that writes the partition table.
+const RESIZE_N41: &[u8] = include_bytes!("../assets/resize-hfs-n41");
+pub const RESIZE_N41_SHA256: &str = "38dab205b07beff35c478772cd06c82cf9abf2a59778e258ff70a9ae5ba019f6";
+
+/// Whether iOS may make room in this try, and what to call once it did.
+pub struct Room<'a> {
+    pub approved: bool,
+    pub made: &'a dyn Fn(),
+}
+
 static PASSWORD: Mutex<Option<String>> = Mutex::new(None);
 static BINARY: Mutex<Option<PathBuf>> = Mutex::new(None);
 static KEY: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -111,6 +124,9 @@ pub enum Outcome {
     NeedsPassword,
     /// iOS didn't take the password.
     Refused(String),
+    /// iOS has the whole storage; making room needs an approval. `refused`:
+    /// why it can't be made as iOS is now.
+    NeedsRoom { used_mb: u32, refused: Option<String> },
     Failed(String),
 }
 
@@ -483,11 +499,12 @@ fn json_field(text: &str, key: &str) -> Option<String> {
 /// LwVM tail as iOS would. A table that is shrunk or released already is
 /// left as it is. Never retried: on anything but `verified` the install
 /// stops with the helper's journal.
-fn make_room(ssh: &Ssh, say: &dyn Fn(&str)) -> Result<()> {
-    let Some(helper) = RESIZE.lock().expect("resize helper").clone() else {
-        return Ok(());
+fn make_room(ssh: &Ssh, board: &str, room: &Room, say: &dyn Fn(&str)) -> Result<Option<Outcome>> {
+    let data = match RESIZE.lock().expect("resize helper").clone() {
+        Some(helper) => std::fs::read(&helper).map_err(|e| fail(format!("the resize helper {}: {e}", helper.display())))?,
+        None if board == "n41" => RESIZE_N41.to_vec(),
+        None => return Ok(None),
     };
-    let data = std::fs::read(&helper).map_err(|e| fail(format!("the resize helper {}: {e}", helper.display())))?;
     say("Checking iOS's storage");
     let mut tries = 0;
     let plan = loop {
@@ -506,7 +523,7 @@ fn make_room(ssh: &Ssh, say: &dyn Fn(&str)) -> Result<()> {
     match state.as_str() {
         "released" => {
             say("iOS's storage is released already");
-            return Ok(());
+            return Ok(None);
         }
         "shrunk" => {
             // Linux can't read Data (iOS encrypts it): iOS checks the shrink
@@ -519,13 +536,15 @@ fn make_room(ssh: &Ssh, say: &dyn Fn(&str)) -> Result<()> {
             }
             orchard_formats::lwvm::allow_n42_release(true);
             say("iOS's Data is 3 GiB already (iOS checked it)");
-            return Ok(());
+            return Ok(None);
         }
         "original" => {}
         other => return Err(fail(format!("iOS's storage is in a state the installer does not change ({other}): {}", plan.trim()))),
     }
-    if !*SHRINK_ALLOWED.lock().expect("shrink allowed") {
-        return Err(fail("iOS's Data takes the whole flash; run the install again with --split to shrink it to 3 GiB first"));
+    let refused = no_room(&plan);
+    if refused.is_some() || !(room.approved || *SHRINK_ALLOWED.lock().expect("shrink allowed")) {
+        let used = json_field(&plan, "usedBytes").and_then(|b| b.parse::<u64>().ok()).unwrap_or_default();
+        return Ok(Some(Outcome::NeedsRoom { used_mb: u32::try_from(used / 1_000_000).unwrap_or(u32::MAX), refused }));
     }
     let id = json_field(&plan, "shrinkPlanID").filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or_else(|| fail("the resize helper gave no shrink plan"))?;
@@ -542,17 +561,35 @@ fn make_room(ssh: &Ssh, say: &dyn Fn(&str)) -> Result<()> {
     }
     orchard_formats::lwvm::allow_n42_release(true);
     say("iOS's Data is 3 GiB");
-    Ok(())
+    Ok(None)
 }
 
-pub fn enter(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: crate::ibss::ArmUse, password: Option<String>, say: &dyn Fn(&str)) -> Outcome {
-    match run(executor, udid, board, ecid, purpose, password, say) {
+/// Why iOS can't make room as it is now, from the helper's plan; None: it can.
+fn no_room(plan: &str) -> Option<String> {
+    if json_field(plan, "shrinkAvailable").as_deref() == Some("true") {
+        return None;
+    }
+    let used = json_field(plan, "usedBytes").and_then(|b| b.parse::<u64>().ok()).unwrap_or(u64::MAX);
+    // 256 MiB have to stay free in the 3 GiB (n42_target_ok).
+    const MOST: u64 = (3 << 30) - (256 << 20);
+    if used > MOST {
+        let (used, over) = (used as f64 / 1e9, (used - MOST) as f64 / 1e9);
+        return Some(format!("iOS uses {used:.1} GB for apps, photos and data. It has to be under 2.9 GB: delete at least {over:.1} GB, then check again."));
+    }
+    if plan.contains("already recorded") {
+        return Some("An earlier try to make room didn't finish, or still runs. Leave the device on for a few minutes, then check again. The installer doesn't try twice.".to_owned());
+    }
+    Some(json_field(plan, "reason").filter(|r| !r.is_empty()).unwrap_or_else(|| "iOS can't make room as it is now.".to_owned()))
+}
+
+pub fn enter(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: crate::ibss::ArmUse, password: Option<String>, room: &Room, say: &dyn Fn(&str)) -> Outcome {
+    match run(executor, udid, board, ecid, purpose, password, room, say) {
         Ok(outcome) => outcome,
         Err(e) => Outcome::Failed(e.to_string()),
     }
 }
 
-fn run(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: crate::ibss::ArmUse, password: Option<String>, say: &dyn Fn(&str)) -> Result<Outcome> {
+fn run(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: crate::ibss::ArmUse, password: Option<String>, room: &Room, say: &dyn Fn(&str)) -> Result<Outcome> {
     say("Preparing the patched iBSS");
     let ibss = ibss(executor, board)?;
     // The m1n1 that follows kDFU, while the phone is still in iOS: without
@@ -608,11 +645,15 @@ fn run(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: crate:
         }
     };
 
+    // A start of the installed system needs neither.
     if purpose == crate::ibss::ArmUse::Install {
         crate::own_files::copy(&cache, board, ecid, say, &|script| ssh.bytes(script, Duration::from_secs(120)));
-    }
-    if let Err(e) = make_room(&ssh, say) {
-        return Ok(Outcome::Failed(e.to_string()));
+        match make_room(&ssh, board, room, say) {
+            Ok(None) if room.approved => (room.made)(),
+            Ok(None) => {}
+            Ok(Some(outcome)) => return Ok(outcome),
+            Err(e) => return Ok(Outcome::Failed(e.to_string())),
+        }
     }
 
     // A fresh boot kills a newly copied binary for a while (Killed: 9):
@@ -769,5 +810,27 @@ mod tests {
         assert_eq!(EMBEDDED.len(), 53_312);
         let actual: String = Sha256::digest(EMBEDDED).iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(actual, EMBEDDED_SHA256);
+    }
+
+    #[test]
+    fn the_n41_resize_helper_is_the_one_built_and_writes_no_partition_table() {
+        use sha2::{Digest, Sha256};
+        assert!(is_armv7_macho(RESIZE_N41));
+        let actual: String = Sha256::digest(RESIZE_N41).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(actual, RESIZE_N41_SHA256);
+        let has = |text: &[u8]| RESIZE_N41.windows(text.len()).any(|w| w == text);
+        assert!(has(b"iPhone5,1\0") && !has(b"iPhone5,2\0") && has(b"12H321\0"));
+        assert!(!has(b"_pwrite\0"), "it can write a partition table");
+    }
+
+    #[test]
+    fn why_ios_cannot_make_room() {
+        let plan = |used: u64, available: bool, reason: &str| format!(r#"{{"state":"original","usedBytes":{used},"shrinkPlanID":"ab","shrinkAvailable":{available},"reason":"{reason}","journals":[]}}"#);
+        assert_eq!(no_room(&plan(1_500_000_000, true, "")), None);
+        let full = no_room(&plan(5_000_000_000, false, "Target leaves less than 256 MiB free in Data")).unwrap();
+        assert!(full.contains("uses 5.0 GB") && full.contains("at least 2.0 GB"), "{full}");
+        assert!(no_room(&plan(1, false, "A shrink is already recorded. Use status and verify-shrink.")).unwrap().contains("doesn't try twice"));
+        assert_eq!(no_room(&plan(1, false, "The kernel would refuse")).as_deref(), Some("The kernel would refuse"));
+        assert!(no_room("").is_some());
     }
 }
