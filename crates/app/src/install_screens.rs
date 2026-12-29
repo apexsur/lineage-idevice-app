@@ -1125,7 +1125,7 @@ fn make_room(used_mb: u32, refused: Option<&str>, approved: bool, connected: boo
         return column()
             .gap(px(22.))
             .child(header("iOS has no room to give yet", orchard_flow::for_device("The storage of your iPad was not changed."), TITLE))
-            .child(notice(NoticeTone::Warning, "Make some space first", refused.to_owned()))
+            .child(notice(NoticeTone::Warning, "Why it stopped", refused.to_owned()))
             .child(actions().child(gated("room-again", "Check again", connected, Event::Retry, cx)));
     }
     let used = format!("iOS and Android share the storage. iOS keeps 3 GB for its apps, photos and data (it uses {:.1} GB now), and {} gets the rest.", f64::from(used_mb) / 1000., sys());
@@ -1135,7 +1135,7 @@ fn make_room(used_mb: u32, refused: Option<&str>, approved: bool, connected: boo
         .child(notice(
             NoticeTone::Warning,
             "Back up first",
-            orchard_flow::for_device("iOS shrinks its own storage and keeps what is on it. If something goes wrong, you may have to restore your iPad with a computer, which erases it and can remove the jailbreak. Undoing this later also takes a restore."),
+            orchard_flow::for_device("iOS shrinks its own storage and keeps what is on it. If something goes wrong, you may have to restore your iPad with a computer, which erases it and can remove the jailbreak. Undoing this later also takes a restore. This step is new: it was tested on an iPhone 5 (GSM) in a small way, not yet on one that iOS filled."),
         ))
         .child(approve(approved, cx))
         .child(actions().child(gated("make-room", "Make room", approved && connected, Event::Continue, cx)))
