@@ -1562,7 +1562,7 @@ impl Unavailable {
 }
 
 /// Why a system whose `boards` leave a device out can't be installed on it.
-pub const NO_PORT: &str = "There is no Android port for this device yet. github.com/apexsur/lineage-orchard says how to make one.";
+pub const NO_PORT: &str = "There is no Android port for this device yet. github.com/apexsur/lineage-idevice says how to make one.";
 
 /// A system the app offers (this app's own list).
 #[derive(Debug, Clone, PartialEq, Eq)]

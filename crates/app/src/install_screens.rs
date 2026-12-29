@@ -1827,7 +1827,7 @@ pub fn trouble_dialog(focus: &gpui::FocusHandle, cx: &mut Context<Installer>) ->
 }
 
 /// Where "Tell us" goes.
-const REPORT: &str = "https://github.com/apexsur/lineage-orchard/issues";
+const REPORT: &str = "https://github.com/apexsur/lineage-idevice/issues";
 
 /// The screens of this module, if the state is one of them.
 pub fn text_column(installer: &mut Installer, cx: &mut Context<Installer>) -> Option<gpui::AnyElement> {

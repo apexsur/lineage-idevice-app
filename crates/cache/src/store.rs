@@ -239,8 +239,8 @@ pub fn default_dir() -> Result<PathBuf> {
 /// The cache directory `orchard` in `base`; where only the old `orchard2`
 /// is there, it is renamed to it. If that fails the new one starts empty.
 fn moved_in(base: &Path) -> PathBuf {
-    let dir = base.join("lineage-orchard");
-    let old = base.join("lineage-orchard-old");
+    let dir = base.join("lineage-idevice");
+    let old = base.join("lineage-idevice-old");
     if !dir.exists() && old.is_dir() {
         let _ = fs::rename(&old, &dir);
     }
@@ -289,11 +289,11 @@ mod tests {
     #[test]
     fn the_cache_from_before_the_rename_moves_to_the_new_name() {
         let base = tempfile::tempdir().unwrap();
-        let old = base.path().join("lineage-orchard-old");
+        let old = base.path().join("lineage-idevice-old");
         fs::create_dir_all(old.join("logs")).unwrap();
         fs::write(old.join("logs/run.log"), b"log").unwrap();
         let dir = moved_in(base.path());
-        assert_eq!(dir, base.path().join("lineage-orchard"));
+        assert_eq!(dir, base.path().join("lineage-idevice"));
         assert_eq!(fs::read(dir.join("logs/run.log")).unwrap(), b"log");
         assert!(!old.exists());
         // Once there, the new one is used as it is, whatever else is left.
@@ -306,8 +306,8 @@ mod tests {
     #[test]
     fn without_an_old_cache_the_new_name_is_used() {
         let base = tempfile::tempdir().unwrap();
-        assert_eq!(moved_in(base.path()), base.path().join("lineage-orchard"));
-        assert!(!base.path().join("lineage-orchard").exists());
+        assert_eq!(moved_in(base.path()), base.path().join("lineage-idevice"));
+        assert!(!base.path().join("lineage-idevice").exists());
     }
 
     #[test]

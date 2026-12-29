@@ -388,10 +388,10 @@ impl Firmware {
     /// Opens a pinned firmware at the size it records. Only the parts read
     /// are fetched.
     pub fn open_ipsw(ipsw: &Ipsw) -> Result<Firmware> {
-        // lineage-orchard: a copy on this computer (LINEAGE_ORCHARD_IPSW=FILE) in place of
+        // lineage-idevice: a copy on this computer (LINEAGE_IDEVICE_IPSW=FILE) in place of
         // Apple's server. The size says it is this one; what is read from it
         // is checked against the recipe's SHA-256s as ever.
-        if let Some(path) = std::env::var_os("LINEAGE_ORCHARD_IPSW") {
+        if let Some(path) = std::env::var_os("LINEAGE_IDEVICE_IPSW") {
             let path = Path::new(&path);
             if std::fs::metadata(path).is_ok_and(|m| m.len() == ipsw.size) {
                 return Firmware::from_source(Box::new(FileSource::open(path)?)).context(path.display());

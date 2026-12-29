@@ -130,15 +130,15 @@ fn plain_id(id: &str) -> bool {
     !id.is_empty() && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// lineage-orchard's list of Android ports, and the copy built in.
-const LIST: &str = "https://raw.githubusercontent.com/apexsur/lineage-orchard/main/systems.toml";
+/// lineage-idevice's list of Android ports, and the copy built in.
+const LIST: &str = "https://raw.githubusercontent.com/apexsur/lineage-idevice/main/systems.toml";
 pub(crate) const BUILT_IN: &str = include_str!("../systems.toml");
 
-/// lineage-orchard's list.
+/// lineage-idevice's list.
 pub fn fetch(executor: &crate::exec::Executor) -> Result<Vec<Distribution>> {
     let _ = executor;
     // Development: a list of one's own.
-    if let Some(path) = std::env::var_os("LINEAGE_ORCHARD_SYSTEMS") {
+    if let Some(path) = std::env::var_os("LINEAGE_IDEVICE_SYSTEMS") {
         let path = std::path::PathBuf::from(path);
         return parse(&std::fs::read_to_string(&path).map_err(|e| Error::from(e).context(path.display()))?);
     }
@@ -196,7 +196,7 @@ pub fn resolve(index: &str) -> Result<String> {
         Some((repository, tags)) => (repository, Some(tags)),
         None => (repository, None),
     };
-    // Development: a folder made by lineage-orchard's tools/make-image.py.
+    // Development: a folder made by lineage-idevice's tools/make-image.py.
     if repository.starts_with("file://") {
         return Ok(format!("{repository}/index.toml"));
     }
