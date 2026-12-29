@@ -7,6 +7,7 @@ publish.workspace = true
 description = "Runs the installer's flow: turns USB and work into flow events and carries out its effects."
 
 [dependencies]
+tempfile.workspace = true
 orchard-version.workspace = true
 libc = "0.2"
 orchard-flow = { path = "../flow" }
@@ -38,6 +39,5 @@ rsa = { version = "0.9", features = ["getrandom", "sha2"] }
 sha2 = { workspace = true, features = ["asm"] }
 
 [dev-dependencies]
-tempfile.workspace = true
 # Checks the pair records' certificates parse as X.509.
 webpki = { package = "rustls-webpki", version = "0.103", default-features = false, features = ["std"] }

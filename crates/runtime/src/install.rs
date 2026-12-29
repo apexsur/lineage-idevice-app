@@ -1031,7 +1031,9 @@ impl Worker {
     /// named apart (the install system installs them root's alone).
     fn firmware(&mut self, device: &Device) -> std::result::Result<(Vec<(String, Vec<u8>)>, Vec<String>), Fail> {
         let mut files = firmware_files(&self.executor.firmware_for(&device.board)?)?;
-        let unit = self.unit_files(&device.id.0, &device.board);
+        let mut unit = self.unit_files(&device.id.0, &device.board);
+        // Tuxidroid: and what was copied while iOS still ran.
+        unit.extend(crate::own_files::kept(self.executor.cache(), &device.board, &device.id.0));
         let private: Vec<String> = unit.iter().map(|(dest, _)| dest.clone()).collect();
         files.retain(|(dest, _)| !private.contains(dest));
         files.extend(unit);

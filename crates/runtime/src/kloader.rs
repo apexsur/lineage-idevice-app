@@ -360,6 +360,32 @@ impl Ssh {
         Ssh::wait(command, stdin, most)
     }
 
+    /// What `script` prints, byte for byte.
+    fn bytes(&self, script: &str, most: Duration) -> Result<Vec<u8>> {
+        let mut command = self.command();
+        command.arg(script);
+        let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+        let mut out = child.stdout.take().expect("piped");
+        let reader = std::thread::spawn(move || {
+            let mut data = Vec::new();
+            out.read_to_end(&mut data).map(|_| data)
+        });
+        let until = Instant::now() + most;
+        let done = loop {
+            match child.try_wait()? {
+                Some(status) => break status.success(),
+                None if Instant::now() > until => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break false;
+                }
+                None => std::thread::sleep(Duration::from_millis(50)),
+            }
+        };
+        let data = reader.join().map_err(|_| fail("reading from the device ended early"))??;
+        done.then_some(data).ok_or_else(|| fail("the device could not send them"))
+    }
+
     fn must(&self, script: &str, what: &str, stdin: Option<&[u8]>) -> Result<()> {
         let ran = self.sh(script, stdin, Duration::from_secs(120))?;
         match ran.code {
@@ -582,6 +608,9 @@ fn run(executor: &Executor, udid: &str, board: &str, ecid: &str, purpose: crate:
         }
     };
 
+    if purpose == crate::ibss::ArmUse::Install {
+        crate::own_files::copy(&cache, board, ecid, say, &|script| ssh.bytes(script, Duration::from_secs(120)));
+    }
     if let Err(e) = make_room(&ssh, say) {
         return Ok(Outcome::Failed(e.to_string()));
     }
