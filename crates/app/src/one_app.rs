@@ -22,7 +22,7 @@ pub(crate) const INSET: f32 = 4.;
 /// others. A click selects it; the keyboard moves through the list as one
 /// stop (see [`list`]), so a row is no Tab stop of its own.
 fn system_row(i: usize, count: usize, name: SharedString, selected: bool, event: Event, cx: &mut Context<Installer>) -> gpui::Stateful<Div> {
-    let check = if selected { crate::screens::icon("check", 14., c(BLUE)) } else { div().w(px(14.)).h(px(14.)) };
+    let check = if selected { crate::screens::icon("check", 14., c(TITLE)) } else { div().w(px(14.)).h(px(14.)) };
     let row = div()
         .id(("system-row", i))
         .w_full()
@@ -37,7 +37,7 @@ fn system_row(i: usize, count: usize, name: SharedString, selected: bool, event:
         .child(check.flex_none())
         .child(div().flex_1().min_w(px(0.)).truncate().child(name));
     let row = if selected {
-        row.bg(ca(0x7aa2f726)).text_color(c(BLUE)).font_weight(FontWeight::SEMIBOLD)
+        row.bg(c(CHOSEN)).rounded(px(ITEM)).text_color(c(TITLE)).font_weight(FontWeight::SEMIBOLD)
     } else {
         row.text_color(c(TEXT)).cursor_pointer()
     };
@@ -68,7 +68,7 @@ fn list(rows: Vec<(SharedString, bool, Event)>, select: fn(usize) -> Event, ente
     for (i, (name, selected, event)) in rows.into_iter().enumerate() {
         inner = inner.child(system_row(i, count, name, selected, event, cx));
     }
-    let mut frame = div().id("systems-list").relative().w_full().px(px(INSET)).bg(c(0x16161e)).border_1().border_color(c(PANEL_LINE)).child(inner);
+    let mut frame = div().id("systems-list").relative().w_full().px(px(INSET)).bg(c(CONTAINER)).rounded(px(MENU)).border_1().border_color(c(PANEL_LINE)).child(inner);
     frame = if crate::keyboard() { frame.focus(|s| s.border_color(c(BLUE))) } else { frame };
     frame = if crate::focusable_now() { frame.tab_index(0) } else { frame.tab_index(0).tab_stop(false) };
     frame = frame.on_key_down(cx.listener(move |this, e: &gpui::KeyDownEvent, _, cx| {
@@ -111,7 +111,7 @@ pub(crate) fn scrollbar(handle: &gpui::ScrollHandle, content: f32, room: f32) ->
     let max = (content - room).max(1.);
     let scrolled = (-f32::from(handle.offset().y)).clamp(0., max);
     let top = 6. + (track - thumb) * scrolled / max;
-    div().absolute().right(px(3.)).top(px(top)).w(px(3.)).h(px(thumb)).rounded(px(2.)).bg(c(0x3b4261))
+    div().absolute().right(px(3.)).top(px(top)).w(px(3.)).h(px(thumb)).rounded(px(2.)).bg(c(0x4c5661))
 }
 
 /// A List's row fully in view in `handle`, with the inset's gap to the
@@ -138,7 +138,11 @@ pub(crate) fn reveal_in(handle: &gpui::ScrollHandle, at: usize, count: usize) {
 /// doesn't apply stays where it is, greyed and not clickable, so the row
 /// never changes size.
 fn segmented(choices: Vec<(&'static str, &'static str, bool, bool, Event)>, cx: &mut Context<Installer>) -> Div {
-    let mut frame = div().flex().flex_row().border_1().border_color(c(0x3b4261));
+    // Nothing to choose between: said, not offered.
+    if let [(_, label, true, ..)] = choices.as_slice() {
+        return div().text_size(px(14.)).text_color(c(TEXT)).font_weight(FontWeight::SEMIBOLD).child(*label);
+    }
+    let mut frame = div().flex().flex_row().rounded_full().bg(c(GROOVE)).border_1().border_color(ca(0x00000047));
     for (at, (id, label, selected, available, event)) in choices.into_iter().enumerate() {
         // As wide as its bold form, so choosing another moves nothing.
         let text = div()
@@ -148,12 +152,12 @@ fn segmented(choices: Vec<(&'static str, &'static str, bool, bool, Event)>, cx: 
         // 6 + 18 + 6 inside the frame: 32 px, the Setting Row's height.
         let mut el = div().id(id).px(px(12.)).py(px(6.)).text_size(px(14.)).line_height(px(18.)).child(text);
         if at > 0 {
-            el = el.border_l_1().border_color(c(0x3b4261));
+            el = el.ml(px(1.));
         }
         el = if selected {
-            el.bg(ca(0x7aa2f726)).text_color(c(BLUE)).font_weight(FontWeight::SEMIBOLD)
+            el.rounded_full().bg(lit_steel()).text_color(c(ON_BLUE)).font_weight(FontWeight::SEMIBOLD)
         } else if available {
-            el.text_color(c(MUTED)).cursor_pointer()
+            el.rounded_full().text_color(c(SUBTITLE)).cursor_pointer()
         } else {
             el.text_color(c(MUTED)).opacity(0.4)
         };

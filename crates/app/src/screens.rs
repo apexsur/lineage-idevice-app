@@ -46,6 +46,7 @@ pub fn link(id: &'static str) -> gpui::Stateful<Div> {
         .id(id)
         .px(px(6.))
         .mx(px(-6.))
+        .rounded(px(ITEM))
         .cursor_pointer()
         .border_1()
         .border_color(gpui::transparent_black())
@@ -178,6 +179,7 @@ fn table(steps: &'static [Step], rows: Option<f32>, guide: Option<(Option<crate:
         .flex()
         .flex_col()
         .bg(faded(PANEL))
+        .rounded(px(CARD))
         .border_1()
         .border_color(faded(PANEL_LINE));
     for (i, step) in steps.iter().enumerate() {
@@ -320,53 +322,61 @@ pub fn dfu_header(device: &Device, at: Option<&'static str>) -> Div {
         .child(div().flex().flex_row().items_center().gap(px(10.)).child(div().text_size(px(15.)).text_color(c(SUBTITLE)).child(device.name.clone())).children(at.map(|at| badge(at, AMBER))))
 }
 
+/// One hair of edge, bright towards the light, and the face inside it. The
+/// element's border is what shows the edge; focus colours it.
+fn metal(id: &'static str, edge: gpui::Background, face: gpui::Background, over: gpui::Background) -> gpui::Stateful<Div> {
+    let face = div().absolute().top(px(0.)).left(px(0.)).size_full().rounded_full().bg(face).group_hover(id, move |s| s.bg(over));
+    div().id(id).group(id).relative().rounded_full().border_1().border_color(gpui::transparent_black()).bg(edge).child(face)
+}
+
+/// Lit steel: the main button.
+pub fn lit(id: &'static str) -> gpui::Stateful<Div> {
+    metal(id, steel(0xffffff, 0x8797a6), lit_steel(), steel(0xffffff, 0xc3d0dc)).shadow(vec![gpui::BoxShadow {
+        color: ca(0x0000006b),
+        offset: gpui::point(px(0.), px(2.)),
+        blur_radius: px(5.),
+        spread_radius: px(0.),
+    }])
+}
+
+/// A raised plate: every other button.
+pub fn raised(id: &'static str) -> gpui::Stateful<Div> {
+    metal(id, steel(0x5d6167, 0x383e45), c(RAISED).into(), c(GROOVE).into())
+}
+
 pub fn primary(id: &'static str, label: &'static str, padding_x: f32, padding_y: f32, event: Event, cx: &mut Context<Installer>) -> impl IntoElement {
-    let button = div()
-        .id(id)
-        .px(px(padding_x - 1.))
-        .py(px(padding_y - 1.))
-        .border_1()
-        .border_color(c(BLUE))
-        .bg(c(BLUE))
-        .hover(|s| s.bg(c(0x93b4f9)).border_color(c(0x93b4f9)))
+    let button = crate::screens::lit(id)
+        .px(px(padding_x + 2.))
+        .py(px(padding_y))
         .text_size(px(14.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(ON_BLUE))
         .cursor_pointer()
         .child(label);
-    pressable(button, |s| s.border_color(c(TITLE)), cx, move |this, _, _| this.send(event.clone()))
+    pressable(button, |s| s.border_color(c(BLUE)), cx, move |this, _, _| this.send(event.clone()))
 }
 
 /// A dialog's default choice: a primary button that has focus when the
 /// dialog opens and comes first in its Tab order, so Enter takes it.
 pub fn default_button(id: &'static str, label: &'static str, event: Event, focus: &gpui::FocusHandle, cx: &mut Context<Installer>) -> impl IntoElement {
-    let button = div()
-        .id(id)
+    let button = crate::screens::lit(id)
         .track_focus(focus)
         .px(px(15.))
         .py(px(7.))
-        .border_1()
-        .border_color(c(BLUE))
-        .bg(c(BLUE))
-        .hover(|s| s.bg(c(0x93b4f9)).border_color(c(0x93b4f9)))
         .text_size(px(14.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(ON_BLUE))
         .cursor_pointer()
         .child(label);
-    let button = if crate::keyboard() { button.focus(|s| s.border_color(c(TITLE))) } else { button };
+    let button = if crate::keyboard() { button.focus(|s| s.border_color(c(BLUE))) } else { button };
     button.on_click(cx.listener(move |this, _, _, _| this.send(event.clone())))
 }
 
 /// An outlined button: another way.
 pub fn secondary(id: &'static str, label: &'static str, padding_x: f32, padding_y: f32, event: Event, cx: &mut Context<Installer>) -> impl IntoElement {
-    let button = div()
-        .id(id)
-        .px(px(padding_x))
+    let button = crate::screens::raised(id)
+        .px(px(padding_x + 3.))
         .py(px(padding_y))
-        .border_1()
-        .border_color(c(0x3b4261))
-        .hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL)))
         .text_size(px(14.))
         .text_color(c(TEXT))
         .cursor_pointer()
@@ -381,9 +391,10 @@ pub fn destructive(id: &'static str, label: &'static str, padding_x: f32, paddin
         .id(id)
         .px(px(padding_x))
         .py(px(padding_y))
+        .rounded_full()
         .border_1()
-        .border_color(ca(0xf7768e80))
-        .hover(|s| s.border_color(c(RED)).bg(ca(0xf7768e0f)))
+        .border_color(ca(0xd98a8580))
+        .hover(|s| s.border_color(c(RED)).bg(ca(0xd98a851f)))
         .text_size(px(14.))
         .text_color(c(RED))
         .cursor_pointer()
@@ -406,8 +417,9 @@ pub fn secondary_small(
         .id(id)
         .px(px(11.))
         .py(px(1.))
+        .rounded_full()
         .border_1()
-        .border_color(c(0x3b4261))
+        .border_color(c(LINE))
         .text_size(px(12.))
         .line_height(px(17.))
         .text_color(c(TEXT))
@@ -415,7 +427,7 @@ pub fn secondary_small(
     if !enabled {
         return button.opacity(0.4).into_any_element();
     }
-    let button = button.cursor_pointer().hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL)));
+    let button = button.cursor_pointer().hover(|s| s.border_color(c(0x8492a0)).bg(c(PANEL)));
     pressable(button, |s| s.border_color(c(BLUE)), cx, act).into_any_element()
 }
 
@@ -424,6 +436,7 @@ pub fn badge(label: impl Into<SharedString>, color: u32) -> Div {
     div()
         .px(px(7.))
         .py(px(2.))
+        .rounded_full()
         .border_1()
         .border_color(ca((color << 8) | 0x66))
         .font_family(MONO)
@@ -635,9 +648,10 @@ fn board_notice(name: &str) -> Div {
         .gap(px(6.))
         .px(px(16.))
         .py(px(12.))
-        .bg(ca(0xf7768e0f))
+        .bg(ca(0xd98a850f))
+        .rounded(px(CARD))
         .border_1()
-        .border_color(ca(0xf7768e52))
+        .border_color(ca(0xd98a8552))
         .child(head)
         .child(div().w_full().text_size(px(13.)).line_height(px(19.)).text_color(c(SUBTITLE)).child(format!("You need an RP2350 board with usbliter8 on it, connected between this {name} and the computer.")))
 }
@@ -828,7 +842,7 @@ fn several(devices: &[(String, String)], app: orchard_flow::App, in_use: Option<
             .to_owned(),
         ),
     };
-    let mut list = div().w_full().flex().flex_col().bg(c(PANEL)).border_1().border_color(c(PANEL_LINE));
+    let mut list = div().w_full().flex().flex_col().bg(c(PANEL)).rounded(px(CARD)).border_1().border_color(c(PANEL_LINE));
     for (i, (name, mode)) in devices.iter().enumerate() {
         let mut row = div()
             .w_full()
@@ -922,9 +936,10 @@ pub fn dialog(width: f32) -> Div {
         .flex_col()
         .gap(px(20.))
         .p(px(28.))
-        .bg(c(WINDOW))
+        .bg(c(CONTAINER))
+        .rounded(px(CARD))
         .border_1()
-        .border_color(c(LINE))
+        .border_color(ca(0xffffff24))
         .shadow(vec![gpui::BoxShadow {
             color: ca(0x00000080),
             offset: gpui::point(px(0.), px(20.)),
@@ -936,7 +951,7 @@ pub fn dialog(width: f32) -> Div {
 /// The dark scrim a dialog sits on, over the whole window; it takes the
 /// clicks meant for the screen behind.
 pub fn scrim() -> Div {
-    div().absolute().left(px(0.)).top(px(0.)).size_full().bg(ca(0x0d0e14b3)).occlude().flex().flex_col().items_center().justify_center()
+    div().absolute().left(px(0.)).top(px(0.)).size_full().bg(ca(0x07090bb8)).occlude().flex().flex_col().items_center().justify_center()
 }
 
 /// Enter with nothing in the dialog focused takes its default choice; a
@@ -1041,7 +1056,7 @@ fn options_dialog(installer: &Installer, focus: &gpui::FocusHandle, cx: &mut Con
     let (name, _) = kind(&device);
     let sys = orchard_flow::system_name();
 
-    // The choices, as one bordered row with a line between them.
+    // The choices, in one groove; the chosen one is lit.
     let segment = |at: usize, id: &'static str, label: &'static str, selected: bool, available: bool, chosen: Options, cx: &mut Context<Installer>| {
         // As wide as its bold form, so choosing another moves nothing.
         let text = div()
@@ -1050,12 +1065,12 @@ fn options_dialog(installer: &Installer, focus: &gpui::FocusHandle, cx: &mut Con
             .child(div().absolute().left(px(0.)).top(px(0.)).size_full().flex().items_center().justify_center().child(label));
         let mut el = div().id(id).px(px(14.)).py(px(7.)).text_size(px(13.)).child(text);
         if at > 0 {
-            el = el.border_l_1().border_color(c(0x3b4261));
+            el = el.ml(px(1.));
         }
         el = if selected {
-            el.bg(ca(0x7aa2f726)).text_color(c(BLUE)).font_weight(FontWeight::SEMIBOLD)
+            el.rounded_full().bg(lit_steel()).text_color(c(ON_BLUE)).font_weight(FontWeight::SEMIBOLD)
         } else if available {
-            el.text_color(c(TEXT)).cursor_pointer()
+            el.rounded_full().text_color(c(TEXT)).cursor_pointer()
         } else {
             // Why it is greyed shows while the pointer is on it.
             el.text_color(c(MUTED)).opacity(0.6).on_hover(cx.listener(move |this, over: &bool, _, cx| {
@@ -1068,7 +1083,7 @@ fn options_dialog(installer: &Installer, focus: &gpui::FocusHandle, cx: &mut Con
         }
         el
     };
-    let mut segments = div().flex().flex_row().border_1().border_color(c(0x3b4261));
+    let mut segments = div().flex().flex_row().rounded_full().bg(c(GROOVE)).border_1().border_color(ca(0x00000047));
     let mut greyed = Vec::new();
     let (label, explanation): (String, String) = match kind_of {
         OptionsFor::Helper => {
@@ -1153,6 +1168,7 @@ fn options_dialog(installer: &Installer, focus: &gpui::FocusHandle, cx: &mut Con
                 .px(px(8.))
                 .py(px(4.))
                 .bg(c(PANEL))
+                .rounded(px(ITEM))
                 .border_1()
                 .border_color(c(PANEL_LINE))
                 .text_size(px(12.))
@@ -1218,7 +1234,7 @@ fn options_dialog(installer: &Installer, focus: &gpui::FocusHandle, cx: &mut Con
     if installer.flow.offers_skip_recovery(installer.app) {
         let on = options.skip_recovery;
         let knob = div().w(px(14.)).h(px(14.)).rounded_full().bg(c(TEXT));
-        let mut toggle = div().id("skip-recovery").w(px(34.)).h(px(20.)).flex_none().rounded_full().px(px(3.)).flex().flex_row().items_center().bg(c(if on { BLUE } else { 0x3b4261 }));
+        let mut toggle = div().id("skip-recovery").w(px(34.)).h(px(20.)).flex_none().rounded_full().px(px(3.)).flex().flex_row().items_center().bg(c(if on { BLUE } else { 0x4c5661 }));
         toggle = if on { toggle.justify_end() } else { toggle.justify_start() };
         let toggle = toggle.child(knob);
         let next = Options { skip_recovery: !on, ..options.clone() };
@@ -1228,7 +1244,7 @@ fn options_dialog(installer: &Installer, focus: &gpui::FocusHandle, cx: &mut Con
     if view.busy_cpu_shown {
         let on = options.busy_cpu;
         let knob = div().w(px(14.)).h(px(14.)).rounded_full().bg(c(TEXT));
-        let mut toggle = div().id("busy-cpu").w(px(34.)).h(px(20.)).flex_none().rounded_full().px(px(3.)).flex().flex_row().items_center().bg(c(if on { BLUE } else { 0x3b4261 }));
+        let mut toggle = div().id("busy-cpu").w(px(34.)).h(px(20.)).flex_none().rounded_full().px(px(3.)).flex().flex_row().items_center().bg(c(if on { BLUE } else { 0x4c5661 }));
         toggle = if on { toggle.justify_end() } else { toggle.justify_start() };
         let toggle = toggle.child(knob);
         let next = Options { busy_cpu: !on, ..options.clone() };
@@ -1347,6 +1363,7 @@ impl gpui::Render for Tip {
             .px(px(8.))
             .py(px(4.))
             .bg(c(PANEL))
+            .rounded(px(ITEM))
             .border_1()
             .border_color(c(PANEL_LINE))
             .text_size(px(12.))
@@ -1398,7 +1415,7 @@ fn header_owned(title_text: String, subtitle: String) -> Div {
 /// L.2 / L.3: the installed systems, one to pick (the default first selected);
 /// the list scrolls past five.
 fn choose_entry(device: &Device, entries: &[orchard_flow::Entry], selected: usize, cx: &mut Context<Installer>) -> Div {
-    let mut list = div().id("entries").w_full().max_h(px(5. * 49.)).overflow_y_scroll().flex().flex_col().bg(c(PANEL)).border_1().border_color(c(PANEL_LINE));
+    let mut list = div().id("entries").w_full().max_h(px(5. * 49.)).overflow_y_scroll().flex().flex_col().bg(c(PANEL)).rounded(px(CARD)).border_1().border_color(c(PANEL_LINE));
     for (i, entry) in entries.iter().enumerate() {
         let chosen = i == selected;
         let radio = div()
@@ -1408,9 +1425,10 @@ fn choose_entry(device: &Device, entries: &[orchard_flow::Entry], selected: usiz
             .flex()
             .items_center()
             .justify_center()
+            .rounded_full()
             .border_1()
-            .border_color(c(if chosen { BLUE } else { 0x565f89 }))
-            .when(chosen, |r| r.child(div().w(px(6.)).h(px(6.)).bg(c(BLUE))));
+            .border_color(c(if chosen { LIT } else { 0x8492a0 }))
+            .when(chosen, |r| r.child(div().w(px(6.)).h(px(6.)).rounded_full().bg(c(LIT))));
         let mut row = div()
             .id(("entry", i))
             .w_full()
@@ -1445,20 +1463,18 @@ fn choose_entry(device: &Device, entries: &[orchard_flow::Entry], selected: usiz
 
 /// A dialog button that runs `act` (not a flow event).
 pub(crate) fn dialog_button(id: &'static str, label: &'static str, primary: bool, focus: Option<&gpui::FocusHandle>, cx: &mut Context<Installer>, act: impl Fn(&mut Installer, &mut Context<Installer>) + 'static) -> impl IntoElement {
-    let mut button = div().id(id).px(px(if primary { 15. } else { 16. })).py(px(if primary { 7. } else { 8. })).border_1().text_size(px(14.)).cursor_pointer().child(label);
+    let button = if primary { lit(id) } else { raised(id) };
+    let mut button = button.px(px(19.)).py(px(7.)).text_size(px(14.)).cursor_pointer().child(label);
     if let Some(focus) = focus {
         button = button.track_focus(focus);
     }
     button = if primary {
         button
-            .border_color(c(BLUE))
-            .bg(c(BLUE))
-            .hover(|s| s.bg(c(0x93b4f9)).border_color(c(0x93b4f9)))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(c(ON_BLUE))
-            .when(crate::keyboard(), |b| b.focus(|s| s.border_color(c(TITLE))))
+            .when(crate::keyboard(), |b| b.focus(|s| s.border_color(c(BLUE))))
     } else {
-        button.border_color(c(0x3b4261)).hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL))).text_color(c(TEXT))
+        button.text_color(c(TEXT)).when(crate::keyboard(), |b| b.focus(|s| s.border_color(c(BLUE))))
     };
     button.on_click(cx.listener(move |this, _, _, cx| act(this, cx)))
 }

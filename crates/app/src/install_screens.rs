@@ -41,9 +41,10 @@ fn gated(id: &'static str, label: &'static str, enabled: bool, event: Event, cx:
         primary(id, label, 18., 9., event, cx).into_any_element()
     } else {
         div()
-            .px(px(18.))
+            .px(px(21.))
             .py(px(9.))
-            .bg(c(BLUE))
+            .rounded_full()
+            .bg(lit_steel())
             .opacity(0.4)
             .text_size(px(14.))
             .font_weight(FontWeight::SEMIBOLD)
@@ -63,11 +64,11 @@ fn approve(approved: bool, cx: &mut Context<Installer>) -> impl IntoElement {
 fn approve_with(words: &'static str, approved: bool, cx: &mut Context<Installer>) -> impl IntoElement {
     // The box is the keyboard stop (its ring is a lighter border); the label
     // toggles it too.
-    let boxed = div().id("approve").w(px(16.)).h(px(16.)).flex().items_center().justify_center().cursor_pointer().border_1();
+    let boxed = div().id("approve").w(px(16.)).h(px(16.)).flex().items_center().justify_center().cursor_pointer().rounded(px(5.)).border_1();
     let boxed = if approved {
-        boxed.bg(c(BLUE)).border_color(c(BLUE)).child(icon("check", 12., c(ON_BLUE)))
+        boxed.bg(lit_steel()).border_color(c(LIT)).child(icon("check", 12., c(ON_BLUE)))
     } else {
-        boxed.border_color(c(0x565f89))
+        boxed.bg(c(GROOVE)).border_color(c(LINE))
     };
     let ring = if approved { c(TITLE) } else { c(BLUE) };
     let boxed = pressable(boxed, move |s| s.border_color(ring), cx, move |this, _, _| this.send(Event::Approve(!approved)));
@@ -104,8 +105,8 @@ fn access_row(account: &Account, text: &'static str, info: bool, cx: &mut Contex
         a.ssh = !on;
         a
     };
-    let boxed = div().id("ssh").w(px(16.)).h(px(16.)).flex().items_center().justify_center().cursor_pointer().border_1();
-    let boxed = if on { boxed.bg(c(BLUE)).border_color(c(BLUE)).child(icon("check", 12., c(ON_BLUE))) } else { boxed.border_color(c(0x565f89)) };
+    let boxed = div().id("ssh").w(px(16.)).h(px(16.)).flex().items_center().justify_center().cursor_pointer().rounded(px(5.)).border_1();
+    let boxed = if on { boxed.bg(lit_steel()).border_color(c(LIT)).child(icon("check", 12., c(ON_BLUE))) } else { boxed.bg(c(GROOVE)).border_color(c(LINE)) };
     let ring = if on { c(TITLE) } else { c(BLUE) };
     let send = toggled.clone();
     let boxed = pressable(boxed, move |s| s.border_color(ring), cx, move |this, _, _| this.send(Event::EditAccount(send.clone())));
@@ -169,9 +170,10 @@ fn erase_alert(layout: &Layout) -> Div {
         .gap(px(8.))
         .px(px(16.))
         .py(px(12.))
-        .bg(ca(0xf7768e0f))
+        .bg(ca(0xd98a850f))
+        .rounded(px(CARD))
         .border_1()
-        .border_color(ca(0xf7768e59))
+        .border_color(ca(0xd98a8559))
         .child(
             div()
                 .flex()
@@ -197,8 +199,8 @@ enum NoticeTone {
 /// (a link, a status) goes in as further children. Every box looks like this.
 fn notice(tone: NoticeTone, head: impl Into<SharedString>, body: impl Into<SharedString>) -> Div {
     let (color, fill, line) = match tone {
-        NoticeTone::Warning => (AMBER, 0xe0af680f, 0xe0af6852),
-        NoticeTone::Danger => (RED, 0xf7768e0f, 0xf7768e52),
+        NoticeTone::Warning => (AMBER, 0xd2b06c0f, 0xd2b06c52),
+        NoticeTone::Danger => (RED, 0xd98a850f, 0xd98a8552),
     };
     div()
         .w_full()
@@ -208,6 +210,7 @@ fn notice(tone: NoticeTone, head: impl Into<SharedString>, body: impl Into<Share
         .px(px(16.))
         .py(px(12.))
         .bg(ca(fill))
+        .rounded(px(CARD))
         .border_1()
         .border_color(ca(line))
         .child(
@@ -349,17 +352,18 @@ fn split_bar(layout: &Layout, omarchy_gb: f32, note: OmarchyNote, draggable: Opt
         .items_center()
         .gap(px(4.))
         .px(px(12.))
-        .bg(c(0x1f2335))
+        .bg(c(PANEL))
+        .rounded(px(CARD))
         .border_1()
         .border_color(c(PANEL_LINE))
         .child(part(used_w, LINE, format!("{} GB used", layout.ipados_used_gb), FAINT));
     let mut omarchy = div().flex_1().min_w(px(0.)).h_full().overflow_hidden().flex().flex_row().items_center().justify_end().px(px(12.));
     if omarchy_gb > 0. {
-        omarchy = omarchy.bg(linear_gradient(270., linear_color_stop(c(BLUE), 0.), linear_color_stop(c(0xbb9af7), 1.)));
+        omarchy = omarchy.bg(linear_gradient(270., linear_color_stop(c(LIT), 0.), linear_color_stop(c(BLUE), 1.)));
     }
     omarchy = match note {
         OmarchyNote::None => omarchy,
-        OmarchyNote::Replaces => omarchy.child(div().whitespace_nowrap().font_family(MONO).text_size(px(11.)).text_color(ca(0x1a1b26cc)).child("replaces existing Linux")),
+        OmarchyNote::Replaces => omarchy.child(div().whitespace_nowrap().font_family(MONO).text_size(px(11.)).text_color(ca(0x12161acc)).child("replaces existing Linux")),
         OmarchyNote::Needs(_) => omarchy,
     };
     let needed = div()
@@ -492,14 +496,10 @@ const STUCK_LINE: &str = "The connection stopped. Unplug the cable from your iPa
 /// 2.3's confirmation, opened by Continue: what the split erases and the
 /// backup approval (draft copy). Cancel is the safe default.
 pub fn split_erase_dialog(layout: &Layout, approved: bool, connected: bool, stuck: bool, seconds: f32, focus: &gpui::FocusHandle, cx: &mut Context<Installer>) -> Div {
-    let cancel = div()
-        .id("cancel-split")
+    let cancel = crate::screens::raised("cancel-split")
         .track_focus(focus)
         .px(px(16.))
         .py(px(8.))
-        .border_1()
-        .border_color(c(0x3b4261))
-        .hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL)))
         .text_size(px(14.))
         .text_color(c(TEXT))
         .cursor_pointer()
@@ -572,8 +572,8 @@ const WHOLE_IPAD_BUTTON: &str = "Use the whole iPad instead";
 /// 8.21's backup approval: the split's checkbox, for this dialog's own
 /// approval.
 fn approve_whole(approved: bool, cx: &mut Context<Installer>) -> impl IntoElement {
-    let boxed = div().id("approve-whole").w(px(16.)).h(px(16.)).flex().items_center().justify_center().cursor_pointer().border_1();
-    let boxed = if approved { boxed.bg(c(BLUE)).border_color(c(BLUE)).child(icon("check", 12., c(ON_BLUE))) } else { boxed.border_color(c(0x565f89)) };
+    let boxed = div().id("approve-whole").w(px(16.)).h(px(16.)).flex().items_center().justify_center().cursor_pointer().rounded(px(5.)).border_1();
+    let boxed = if approved { boxed.bg(lit_steel()).border_color(c(LIT)).child(icon("check", 12., c(ON_BLUE))) } else { boxed.bg(c(GROOVE)).border_color(c(LINE)) };
     let ring = if approved { c(TITLE) } else { c(BLUE) };
     let boxed = pressable(boxed, move |s| s.border_color(ring), cx, move |this, _, _| this.send(Event::ApproveWholeIpad(!approved)));
     let label = div()
@@ -589,14 +589,10 @@ fn approve_whole(approved: bool, cx: &mut Context<Installer>) -> impl IntoElemen
 /// 8.21: "Use the whole iPad?", over the split screen. What goes: iPadOS,
 /// and any partition after it. Cancel is the safe default.
 pub fn whole_ipad_dialog(layout: &Layout, approved: bool, focus: &gpui::FocusHandle, cx: &mut Context<Installer>) -> Div {
-    let cancel = div()
-        .id("cancel-whole")
+    let cancel = crate::screens::raised("cancel-whole")
         .track_focus(focus)
         .px(px(16.))
         .py(px(8.))
-        .border_1()
-        .border_color(c(0x3b4261))
-        .hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL)))
         .text_size(px(14.))
         .text_color(c(TEXT))
         .cursor_pointer()
@@ -650,9 +646,10 @@ fn whole_ipad_alert(layout: &Layout) -> Div {
         .gap(px(8.))
         .px(px(16.))
         .py(px(12.))
-        .bg(ca(0xf7768e0f))
+        .bg(ca(0xd98a850f))
+        .rounded(px(CARD))
         .border_1()
-        .border_color(ca(0xf7768e59))
+        .border_color(ca(0xd98a8559))
         .child(
             div()
                 .flex()
@@ -700,6 +697,7 @@ fn split_steps(lost: bool, grow: Option<bool>, seconds: f32) -> Div {
         .flex()
         .flex_col()
         .bg(c(PANEL))
+        .rounded(px(CARD))
         .border_1()
         .border_color(c(PANEL_LINE))
         .child(row("Check storage", 0, true))
@@ -717,10 +715,11 @@ fn shrink_progress(p: &orchard_flow::SplitProgress) -> Div {
         .h(px(6.))
         .relative()
         .bg(c(PANEL))
+        .rounded(px(CARD))
         .border_1()
         .border_color(c(PANEL_LINE))
-        .child(div().absolute().left(px(0.)).top(px(0.)).h(px(4.)).w(gpui::relative(done)).bg(linear_gradient(270., linear_color_stop(c(BLUE), 0.), linear_color_stop(c(0xbb9af7), 1.))))
-        .child(div().absolute().left(gpui::relative(done)).top(px(0.)).h(px(4.)).w(gpui::relative(running)).bg(ca(0x7aa2f759)));
+        .child(div().absolute().left(px(0.)).top(px(0.)).h(px(4.)).w(gpui::relative(done)).rounded_full().bg(linear_gradient(270., linear_color_stop(c(LIT), 0.), linear_color_stop(c(BLUE), 1.))))
+        .child(div().absolute().left(gpui::relative(done)).top(px(0.)).h(px(4.)).w(gpui::relative(running)).bg(ca(0x9fbadb59)));
     div().w_full().flex().flex_col().gap(px(10.)).child(track).child(
         div()
             .w_full()
@@ -892,14 +891,9 @@ fn split_stopped(record: &orchard_flow::SplitRecord, cx: &mut Context<Installer>
     let mut row = actions();
     if offer {
         let label = format!("Install {} in {} GB", sys(), record.free_gb());
-        let button = div()
-            .id("install-in-free-space")
+        let button = crate::screens::lit("install-in-free-space")
             .px(px(17.))
             .py(px(8.))
-            .border_1()
-            .border_color(c(BLUE))
-            .bg(c(BLUE))
-            .hover(|s| s.bg(c(0x93b4f9)).border_color(c(0x93b4f9)))
             .flex()
             .flex_row()
             .items_center()
@@ -1160,7 +1154,7 @@ fn kdfu_password(installer: &Installer, problem: Option<&str>, ready: bool, cx: 
     if let Some(problem) = problem {
         head = head.child(div().w_full().text_size(px(13.)).line_height(px(19.)).text_color(c(AMBER)).child(problem.to_owned()));
     }
-    let mut form = div().w_full().flex().flex_col().bg(c(PANEL)).border_1().border_color(c(PANEL_LINE));
+    let mut form = div().w_full().flex().flex_col().bg(c(PANEL)).rounded(px(CARD)).border_1().border_color(c(PANEL_LINE));
     if let Some(field) = installer.ios_password.clone() {
         form = form.child(
             div()
@@ -1219,7 +1213,7 @@ fn helper_sign_in(installer: &Installer, code: bool, problem: Option<&str>, busy
         }
         r
     };
-    let mut form = div().w_full().flex().flex_col().bg(c(PANEL)).border_1().border_color(c(PANEL_LINE));
+    let mut form = div().w_full().flex().flex_col().bg(c(PANEL)).rounded(px(CARD)).border_1().border_color(c(PANEL_LINE));
     let mut ready = false;
     if code {
         if let Some(field) = installer.sign_in_code.clone() {
@@ -1327,6 +1321,7 @@ fn create_account(installer: &Installer, account: &Account, ready: bool, cx: &mu
         .flex()
         .flex_col()
         .bg(c(PANEL))
+        .rounded(px(CARD))
         .border_1()
         .border_color(c(PANEL_LINE))
         // Set by the release: shown, not editable.
@@ -1468,14 +1463,10 @@ fn account_problem(a: &Account) -> Option<&'static str> {
 /// 3.6 as a dialog over the account form, opened by Install: what the
 /// install erases, and the backup approval. Cancel is the safe default.
 pub fn erase_dialog(layout: &Layout, approved: bool, focus: &gpui::FocusHandle, cx: &mut Context<Installer>) -> Div {
-    let cancel = div()
-        .id("cancel-erase")
+    let cancel = crate::screens::raised("cancel-erase")
         .track_focus(focus)
         .px(px(16.))
         .py(px(8.))
-        .border_1()
-        .border_color(c(0x3b4261))
-        .hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL)))
         .text_size(px(14.))
         .text_color(c(TEXT))
         .cursor_pointer()
@@ -1518,6 +1509,7 @@ fn installing(percent: u8, shown: f32, streamed: bool, since: Instant, stage: Op
         .h(px(6.))
         .relative()
         .bg(c(PANEL))
+        .rounded(px(CARD))
         .border_1()
         .border_color(c(PANEL_LINE))
         .child(
@@ -1527,7 +1519,8 @@ fn installing(percent: u8, shown: f32, streamed: bool, since: Instant, stage: Op
                 .top(px(0.))
                 .h(px(4.))
                 .w(gpui::relative(bar))
-                .bg(linear_gradient(270., linear_color_stop(c(BLUE), 0.), linear_color_stop(c(0xbb9af7), 1.))),
+                .rounded_full()
+                .bg(linear_gradient(270., linear_color_stop(c(LIT), 0.), linear_color_stop(c(BLUE), 1.))),
         );
     // "Finishing up" after the image is written is not in the designs.
     let stage = stage.unwrap_or_else(|| if streamed { "Finishing up" } else { "Writing the system" }.to_owned());
@@ -1667,14 +1660,10 @@ fn download_steps(device: &orchard_flow::Device) -> Div {
 /// with all of its storage, after a backup to this computer; one row of
 /// what is erased, and the approval. Cancel is the safe default.
 pub fn whole_device_dialog(device: &orchard_flow::Device, layout: &Layout, approved: bool, focus: &gpui::FocusHandle, cx: &mut Context<Installer>) -> Div {
-    let cancel = div()
-        .id("cancel-erase")
+    let cancel = crate::screens::raised("cancel-erase")
         .track_focus(focus)
         .px(px(16.))
         .py(px(8.))
-        .border_1()
-        .border_color(c(0x3b4261))
-        .hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL)))
         .text_size(px(14.))
         .text_color(c(TEXT))
         .cursor_pointer()
@@ -1700,9 +1689,10 @@ pub fn whole_device_dialog(device: &orchard_flow::Device, layout: &Layout, appro
         .gap(px(8.))
         .px(px(16.))
         .py(px(12.))
-        .bg(ca(0xf7768e0f))
+        .bg(ca(0xd98a850f))
+        .rounded(px(CARD))
         .border_1()
-        .border_color(ca(0xf7768e59))
+        .border_color(ca(0xd98a8559))
         .child(
             div()
                 .flex()
@@ -1733,7 +1723,7 @@ pub fn whole_device_dialog(device: &orchard_flow::Device, layout: &Layout, appro
 
 /// Monospace text in the progress bar's blue-to-violet gradient.
 pub(crate) fn gradient_text(text: &str) -> gpui::StyledText {
-    let (from, to) = ((0x7a, 0xa2, 0xf7), (0xbb, 0x9a, 0xf7));
+    let (from, to) = ((0xa9, 0xb9, 0xc8), (0xf4, 0xf7, 0xfa));
     let n = text.chars().count().max(2) - 1;
     let mut runs = Vec::new();
     for (i, (at, ch)) in text.char_indices().enumerate() {
@@ -1771,13 +1761,9 @@ fn install_failed(device: &orchard_flow::Device, flow: &Flow, reason: Option<&st
 
 /// Opens the logs folder in orchard's cache (the design's "Save log").
 fn save_log(cx: &mut Context<Installer>) -> impl IntoElement {
-    let button = div()
-        .id("save-log")
+    let button = crate::screens::raised("save-log")
         .px(px(16.))
         .py(px(9.))
-        .border_1()
-        .border_color(c(0x3b4261))
-        .hover(|s| s.border_color(c(0x565f89)).bg(c(PANEL)))
         .text_size(px(14.))
         .text_color(c(TEXT))
         .cursor_pointer()
@@ -1812,7 +1798,7 @@ pub fn trouble_dialog(focus: &gpui::FocusHandle, cx: &mut Context<Installer>) ->
         ("Try another computer", "A Mac instead of Linux, or the other way round, can behave differently over USB."),
         ("Vary the timing", "If the Apple logo appears or nothing changes, hold each step a little shorter or longer."),
     ];
-    let mut tips = div().w_full().flex().flex_col().bg(c(PANEL)).border_1().border_color(c(PANEL_LINE));
+    let mut tips = div().w_full().flex().flex_col().bg(c(PANEL)).rounded(px(CARD)).border_1().border_color(c(PANEL_LINE));
     for (i, (head, body)) in TIPS.iter().enumerate() {
         let mut row = div()
             .w_full()
@@ -1848,16 +1834,11 @@ pub fn trouble_dialog(focus: &gpui::FocusHandle, cx: &mut Context<Installer>) ->
             pressable(report, crate::screens::link_ring, cx, |_, _, cx| cx.open_url(REPORT))
         })
         .child(
-            div()
-                .id("trouble-done")
+            crate::screens::lit("trouble-done")
                 .track_focus(focus)
                 .px(px(17.))
                 .py(px(7.))
-                .border_1()
-                .border_color(c(BLUE))
-                .bg(c(BLUE))
-                .hover(|s| s.bg(c(0x93b4f9)).border_color(c(0x93b4f9)))
-                .when(crate::keyboard(), |b| b.focus(|s| s.border_color(c(TITLE))))
+                .when(crate::keyboard(), |b| b.focus(|s| s.border_color(c(BLUE))))
                 .text_size(px(14.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(c(ON_BLUE))

@@ -1108,8 +1108,11 @@ impl Installer {
                 let old = screens::text_column(self, was, cx);
                 self.flow = now;
                 self.app = now_app;
-                let mut cover = c(WINDOW);
-                cover.a = 1. - (1. - gone).powi(2);
+                let covered = 1. - (1. - gone).powi(2);
+                let height = f32::from(window.viewport_size().height);
+                let stop = |hex: u32, at: f32| gpui::linear_color_stop(gpui::Hsla { a: covered, ..c(hex) }, at);
+                // Under the title bar's 44 px, as page() is there.
+                let cover = gpui::linear_gradient(180., stop(page_at(44., height), 0.), stop(WINDOW, (height * 0.56 - 44.) / (height - 44.).max(1.)));
                 let (x, w) = if had_device { (56. + 360. + 48., 440.) } else { (72., 816.) };
                 body = body.child(
                     div()
@@ -1262,7 +1265,7 @@ impl Installer {
                 cx.notify();
             }))
             .relative()
-            .size_full().flex().flex_col().bg(c(WINDOW)).text_color(c(TEXT)).font_family(SANS).child(titlebar).child(body);
+            .size_full().flex().flex_col().bg(page()).text_color(c(TEXT)).font_family(SANS).child(titlebar).child(body);
         if let Some(overlay) = overlay {
             window = window.child(overlay);
         }

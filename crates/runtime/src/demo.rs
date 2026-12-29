@@ -24,7 +24,18 @@ fn ipad() -> Device {
         _ => return device,
     };
     let (model, sequence) = crate::layout(product);
-    Device { board: board.into(), name: name.into(), model, sequence, arm, ..device }
+    let mut device = Device { board: board.into(), name: name.into(), model, sequence, arm, ..device };
+    if room() {
+        // As the phone itself: kDFU from its jailbroken iOS, no resize helper.
+        device.routes.access.clear();
+        device.routes.kdfu = true;
+    }
+    device
+}
+
+/// ORCHARD_DEMO_ROOM: an iPhone 5 with iOS 8.4.1.
+fn room() -> bool {
+    std::env::var_os("ORCHARD_DEMO_ROOM").is_some()
 }
 
 /// ORCHARD_DEMO_DEVICE=firetv: the Fire TV Stick.
@@ -96,7 +107,7 @@ fn ipad6() -> Device {
 
 /// The iPad as it is seen in a mode: it tells its version only in iPadOS.
 fn seen(mode: UsbMode) -> Device {
-    let os = if mode == UsbMode::Normal { OsVersion::Exact(Version(16, 5, 0)) } else { OsVersion::Unknown };
+    let os = if mode == UsbMode::Normal { OsVersion::Exact(if room() { Version(8, 4, 1) } else { Version(16, 5, 0) }) } else { OsVersion::Unknown };
     Device { os, ..ipad() }
 }
 
@@ -354,7 +365,7 @@ pub fn run(app: App, one_app: bool, system: Option<String>, wait_for_start: bool
                 }
                 // ORCHARD_DEMO_ROOM=full|refused: iOS fills an iPhone 5, or
                 // can't make room as it is now.
-                Effect::EnterKdfu { .. } if std::env::var_os("ORCHARD_DEMO_ROOM").is_some() => {
+                Effect::EnterKdfu { .. } if room() => {
                     let refused = (std::env::var("ORCHARD_DEMO_ROOM").as_deref() == Ok("refused")).then(|| "iOS is still making room from the last try. Leave the device on and connected for a few minutes, then check again.".to_owned());
                     due.push((at(1.5), Event::KdfuNeedsRoom { used_mb: 1240, refused }));
                 }

@@ -82,7 +82,7 @@ fn table(rows: Vec<(Vec<Part>, Option<&'static str>)>, running: bool, lit: Optio
 /// [`table`] with its rows `heights` high (the first, the others).
 fn table_of(rows: Vec<(Vec<Part>, Option<&'static str>)>, heights: (f32, f32), running: bool, lit: Option<usize>, mut end: impl FnMut(Div, usize, Option<&'static str>) -> Div) -> Div {
     // The column is as wide as its content: the table sets the 440 px.
-    let mut table = div().w(px(440.)).flex().flex_col().border_1();
+    let mut table = div().w(px(440.)).flex().flex_col().rounded(px(CARD)).border_1();
     let (mut bg, mut line) = (c(PANEL), c(PANEL_LINE));
     if running {
         bg.a *= 1. - 0.72;
@@ -142,7 +142,8 @@ pub fn steps(run: &Run, seconds: f32, waits: bool, cx: &mut Context<Installer>) 
                 div()
                     .px(px(12.))
                     .py(px(2.))
-                    .bg(c(BLUE))
+                    .rounded_full()
+                    .bg(lit_steel())
                     .text_size(px(14.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(ON_BLUE))

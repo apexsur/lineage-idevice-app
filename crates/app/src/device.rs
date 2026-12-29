@@ -26,15 +26,15 @@ struct Paint {
 fn paint(view: &DeviceView) -> Paint {
     let error = view.tint == Tint::Error;
     let (screen, screen_line) = match (error, view.screen) {
-        (true, _) => (c(0x1c1720), ca(0xf7768e40)),
-        (false, Screen::Lit) => (c(0x22263a), ca(0x7aa2f740)),
-        (false, Screen::Off) => (c(0x16161e), c(LINE)),
+        (true, _) => (c(0x1f1819), ca(0xd98a8540)),
+        (false, Screen::Lit) => (c(PAGE_LIGHT), ca(0x9fbadb40)),
+        (false, Screen::Off) => (c(CONTAINER), c(LINE)),
     };
     Paint {
-        body_line: if error { ca(0xf7768eb3) } else { c(0x414868) },
+        body_line: if error { ca(0xd98a85b3) } else { c(LINE) },
         screen,
         screen_line,
-        idle_button: if error { ca(0xf7768eb3) } else { c(0x414868) },
+        idle_button: if error { ca(0xd98a85b3) } else { c(LINE) },
         pressed_button: c(BLUE),
     }
 }
@@ -90,7 +90,7 @@ fn glyph(glyph: Glyph, left: f32, width: f32, step: usize) -> Option<Div> {
     let centre = |w: f32, h: f32| at(left + (width - w) / 2., 16. + (367. - h) / 2., w, h);
     Some(match glyph {
         Glyph::None => return None,
-        Glyph::Check => centre(44., 44.).child(svg().path("device/check.svg").size_full().text_color(ca(0xc0caf599))),
+        Glyph::Check => centre(44., 44.).child(svg().path("device/check.svg").size_full().text_color(ca(0xcfdae499))),
         Glyph::Spinner => {
             // The design's eight spokes, brightest first, turning one step at a time.
             const ALPHA: [f32; 8] = [1.0, 0.8863, 0.7725, 0.6588, 0.5412, 0.4275, 0.3137, 0.2];
@@ -104,7 +104,7 @@ fn glyph(glyph: Glyph, left: f32, width: f32, step: usize) -> Option<Div> {
         }
         // The stamp's wordmark; without one, the system's name.
         Glyph::Wordmark if crate::assets::WORDMARK.get().is_some() => {
-            centre(120., 28.15).child(svg().path("device/wordmark.svg").size_full().text_color(ca(0xc0caf566)))
+            centre(120., 28.15).child(svg().path("device/wordmark.svg").size_full().text_color(ca(0xcfdae466)))
         }
         Glyph::Wordmark => centre(160., 28.)
             .flex()
@@ -112,7 +112,7 @@ fn glyph(glyph: Glyph, left: f32, width: f32, step: usize) -> Option<Div> {
             .justify_center()
             .text_size(px(18.))
             .font_weight(gpui::FontWeight::SEMIBOLD)
-            .text_color(ca(0xc0caf566))
+            .text_color(ca(0xcfdae466))
             .child(orchard_flow::system_name()),
         Glyph::Sad => centre(52., 52.)
             .flex()
@@ -159,7 +159,7 @@ pub fn waves(view: &DeviceView, seconds: f32) -> Option<Div> {
     const TO: f32 = 540.;
     let error = view.tint == Tint::Error;
     // The design's innermost ring, the brightest, is where a wave starts.
-    let base = if error { ca(0xf7768e21) } else { ca(0x7aa2f716) };
+    let base = if error { ca(0xd98a8521) } else { ca(0x9fbadb16) };
     let mut layer = div().absolute().left(px(0.)).top(px(0.)).w(px(WIDTH)).h(px(HEIGHT));
     for i in 0..WAVES {
         let t = (seconds / PERIOD + i as f32 / WAVES as f32).rem_euclid(1.0);
@@ -296,7 +296,7 @@ pub fn device_shaded(view: &DeviceView, seconds: f32, guide: Option<crate::guide
     };
     let mut frame = div().relative().w(px(WIDTH)).h(px(HEIGHT)).flex_none();
     let body = |left: f32, width: f32, radius: f32| {
-        at(left, 16., width, 367.).bg(c(0x1f2230)).rounded(px(radius)).border_1().border_color(p.body_line)
+        at(left, 16., width, 367.).bg(c(CONTAINER)).rounded(px(radius)).border_1().border_color(p.body_line)
     };
     let screen = |x: f32, y: f32, w: f32, h: f32, r: f32| at(x, y, w, h).bg(p.screen).rounded(px(r)).border_1().border_color(p.screen_line);
     let (body_left, body_width) = match view.model {
@@ -334,7 +334,7 @@ pub fn device_shaded(view: &DeviceView, seconds: f32, guide: Option<crate::guide
                 .child(
                     body(15., 260., 22.)
                         .child(screen(17., 33., 226., 301., 1.))
-                        .child(at(127., 14., 5., 5.).rounded_full().bg(c(0x414868)))
+                        .child(at(127., 14., 5., 5.).rounded_full().bg(c(LINE)))
                         .child(shine(at(121., 342., 18., 18.).rounded_full().border_2().border_color(button(Button::Home)), Button::Home)),
                 )
                 .child(shine(bar(241., 12., 17., 4., button(Button::Top), [2., 2., 0., 0.]), Button::Top));
@@ -355,8 +355,8 @@ pub fn device_shaded(view: &DeviceView, seconds: f32, guide: Option<crate::guide
                 .child(
                     body(56., 178., 26.)
                         .child(screen(11.5, 45.5, 155., 276., 1.))
-                        .child(at(69., 21., 40., 4.).rounded(px(2.)).bg(c(0x414868)))
-                        .child(at(52., 19., 7., 7.).rounded_full().bg(c(0x414868)))
+                        .child(at(69., 21., 40., 4.).rounded(px(2.)).bg(c(LINE)))
+                        .child(at(52., 19., 7., 7.).rounded_full().bg(c(LINE)))
                         .child(shine(at(75.5, 330., 27., 27.).rounded_full().border_2().border_color(button(Button::Home)), Button::Home)),
                 )
                 .child(shine(bar(234., 114., 3., 34., button(Button::Side), [0., 1.5, 1.5, 0.]), Button::Side))
@@ -482,7 +482,7 @@ fn board(p: &Paint, frame: Div, seconds: f32, shadows: impl Fn(Div, &[(&str, f32
         around = around.child(stick_at(0., 0., 290., 422.).child(img("device/firetv-cable-zoom.svg").size_full()));
         around = around.child(stick_at(177.5, 194., 8., 12.).rounded(px(2. * zoom)).bg(p.idle_button));
         around = shadows(around, &[("firetv-remote", cx + (208.5 - cx0) * zoom, cy + (82. - cy0) * zoom, 64. * zoom, 236. * zoom)]);
-        let mut remote = stick_at(208.5, 82., 64., 236.).bg(c(0x1f2230)).rounded(px(32. * zoom)).border_1().border_color(line);
+        let mut remote = stick_at(208.5, 82., 64., 236.).bg(c(CONTAINER)).rounded(px(32. * zoom)).border_1().border_color(line);
         let ring = |x: f32, y: f32, d: f32| border_w(at((x - 208.5 - 1.) * zoom, (y - 82. - 1.) * zoom, d * zoom, d * zoom).rounded_full(), 1.5).border_color(p.idle_button);
         for (x, y, d) in [(232.5, 102., 16.), (217.5, 132., 46.), (230.5, 145., 20.)] {
             remote = remote.child(ring(x, y, d));
@@ -504,8 +504,8 @@ fn board(p: &Paint, frame: Div, seconds: f32, shadows: impl Fn(Div, &[(&str, f32
     let plug = (lerp(plug0.0, plug1.0), lerp(plug0.1, plug1.1), lerp(plug0.2, plug1.2), lerp(plug0.3, plug1.3));
     frame = shadows(frame, &[("firetv-stick", body.0, body.1, body.2, body.3)]);
     frame = frame
-        .child(at(plug.0, plug.1, plug.2, plug.3).bg(c(0x1f2230)).rounded(px(2.)).border_1().border_color(line))
-        .child(at(body.0, body.1, body.2, body.3).bg(c(0x1f2230)).rounded(px(lerp(12. * zoom, 6.))).border_1().border_color(line));
+        .child(at(plug.0, plug.1, plug.2, plug.3).bg(c(CONTAINER)).rounded(px(2.)).border_1().border_color(line))
+        .child(at(body.0, body.1, body.2, body.3).bg(c(CONTAINER)).rounded(px(lerp(12. * zoom, 6.))).border_1().border_color(line));
     // The board's parts inside, as one image over the solid outline.
     let parts = fade((z - 0.25) / 0.75);
     if parts > 0.001 {
@@ -533,8 +533,8 @@ fn fire_tv_parts(p: &Paint, frame: Div, shadows: &impl Fn(Div, &[(&str, f32, f32
     let mut frame = frame
         .child(at(0., 0., 290., 422.).child(svg().path("device/firetv-cable.svg").size_full().text_color(p.idle_button)));
     if stick {
-        frame = frame.child(at(18.5, 188., 17., 24.).bg(c(0x1f2230)).rounded(px(2.)).border_1().border_color(line));
-        frame = shadows(frame, &[("firetv-stick", 34.5, 175., 143., 50.)]).child(at(34.5, 175., 143., 50.).bg(c(0x1f2230)).rounded(px(12.)).border_1().border_color(line));
+        frame = frame.child(at(18.5, 188., 17., 24.).bg(c(CONTAINER)).rounded(px(2.)).border_1().border_color(line));
+        frame = shadows(frame, &[("firetv-stick", 34.5, 175., 143., 50.)]).child(at(34.5, 175., 143., 50.).bg(c(CONTAINER)).rounded(px(12.)).border_1().border_color(line));
         frame = frame.child(at(173.5, 194., 2., 12.).rounded(px(1.)).bg(p.idle_button));
     }
     frame = frame.child(at(177.5, 194., 8., 12.).rounded(px(2.)).bg(p.idle_button));
@@ -542,7 +542,7 @@ fn fire_tv_parts(p: &Paint, frame: Div, shadows: &impl Fn(Div, &[(&str, f32, f32
     frame = shadows(frame, &[("firetv-remote", 208.5, 82., 64., 236.)]);
     // At their places in the frame; children sit inside the remote's 1 px border.
     let ring = |x: f32, y: f32, d: f32| border_w(at(x - 208.5 - 1., y - 82. - 1., d, d).rounded_full(), 1.5).border_color(p.idle_button);
-    let mut remote = at(208.5, 82., 64., 236.).bg(c(0x1f2230)).rounded(px(32.)).border_1().border_color(line);
+    let mut remote = at(208.5, 82., 64., 236.).bg(c(CONTAINER)).rounded(px(32.)).border_1().border_color(line);
     for (x, y, d) in [(232.5, 102., 16.), (217.5, 132., 46.), (230.5, 145., 20.)] {
         remote = remote.child(ring(x, y, d));
     }
@@ -587,7 +587,7 @@ fn apple_tv(
     // and the status light. Children sit inside the 1 px border.
     let body = |x: f32, y: f32| {
         at(x, y, 186., 159.5)
-            .bg(c(0x1f2230))
+            .bg(c(CONTAINER))
             .rounded_tl(px(16.))
             .rounded_tr(px(16.))
             .rounded_br(px(8.))
@@ -632,7 +632,7 @@ fn apple_tv(
             // volume rocker 21×53.
             let key = |x: f32, y: f32, h: f32, color: Hsla| border_w(at(x, y, 21., h).rounded(px(10.5)), 1.5).border_color(color);
             let remote = at(212., 82., 72., 236.)
-                .bg(c(0x1f2230))
+                .bg(c(CONTAINER))
                 .rounded(px(10.))
                 .border_1()
                 .border_color(p.body_line)

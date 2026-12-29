@@ -102,8 +102,10 @@ pub fn select_some(
         .gap(px(8.))
         .px(px(10.))
         .py(px(6.))
+        .rounded_full()
+        .bg(c(RAISED))
         .border_1()
-        .border_color(c(if open.is_some() { BLUE } else { 0x3b4261 }))
+        .border_color(c(if open.is_some() { BLUE } else { 0x4c5661 }))
         .text_size(px(14.))
         // 6 + 18 + 6 and the frame: 32 px, the Setting Row's height.
         .line_height(px(18.))
@@ -191,14 +193,14 @@ pub fn select_some(
             }
             row = match (current, off) {
                 (_, true) => row.text_color(c(MUTED)),
-                (true, false) => row.text_color(c(BLUE)).font_weight(FontWeight::SEMIBOLD),
+                (true, false) => row.text_color(c(TITLE)).font_weight(FontWeight::SEMIBOLD),
                 (false, false) => row.text_color(c(TEXT)),
             };
             if !off {
                 row = row.cursor_pointer();
             }
             if i == highlight {
-                row = row.bg(ca(0x7aa2f726));
+                row = row.bg(c(CHOSEN)).rounded(px(ITEM));
             }
             let chosen = pick.clone();
             row = row
@@ -226,9 +228,10 @@ pub fn select_some(
             .left(px(0.))
             .w(gpui::relative(1.))
             .px(px(INSET))
-            .bg(c(0x16161e))
+            .bg(c(RAISED))
+            .rounded(px(MENU))
             .border_1()
-            .border_color(c(0x3b4261))
+            .border_color(c(0x4c5661))
             .occlude()
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 if this.close_select() {

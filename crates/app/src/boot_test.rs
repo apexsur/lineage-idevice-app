@@ -17,11 +17,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The darker ground of the header, the boxes and the log.
-const DEEP: u32 = 0x16161e;
+const DEEP: u32 = 0x1b2026;
 /// The outline of a control.
-const EDGE: u32 = 0x3b4261;
+const EDGE: u32 = 0x4c5661;
 /// The ground of the picked segment and of a pressed-on button.
-const PICKED: u32 = 0x282f45;
+const PICKED: u32 = 0x36414c;
 
 /// How many of the log's last lines the window shows; Copy takes the file.
 const SHOWN: usize = 600;
@@ -184,7 +184,7 @@ fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, look: Look, 
         (_, false) => face.border_color(c(PANEL_LINE)).text_color(c(MUTED)),
         (Look::Plain, true) => face.border_color(c(EDGE)).text_color(c(TEXT)).hover(|s| s.bg(c(PICKED))),
         (Look::Expected, true) => face.border_color(c(BLUE)).bg(c(BLUE)).text_color(c(ON_BLUE)).font_weight(FontWeight::SEMIBOLD).hover(|s| s.opacity(0.9)),
-        (Look::Danger, true) => face.border_color(ca(0xf7768e66)).text_color(c(RED)).hover(|s| s.bg(ca(0xf7768e14))),
+        (Look::Danger, true) => face.border_color(ca(0xd98a8566)).text_color(c(RED)).hover(|s| s.bg(ca(0xd98a8514))),
     };
     if !enabled {
         return face;
@@ -259,7 +259,7 @@ fn state_row(key: &'static str, value: impl Into<SharedString>, bad: bool, actio
         .border_color(c(PANEL_LINE))
         .child(div().w(px(84.)).flex_none().child(text(key, 13., FAINT)))
         .child(div().flex_1().min_w(px(0.)).text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(c(if bad { RED } else { TITLE })).child(value.into()));
-    let row = if bad { row.bg(ca(0xf7768e14)) } else { row };
+    let row = if bad { row.bg(ca(0xd98a8514)) } else { row };
     let row = if last { row } else { row.border_b_1() };
     match action {
         Some(action) => row.child(action),
